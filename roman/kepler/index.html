@@ -8,8 +8,8 @@
   :root { --bg:#0b0d10; --fg:#d7dbe0; --dim:#8a929c; --acc:#7fb4ff; }
   html, body { margin:0; height:100%; background:var(--bg); color:var(--fg);
     font:13px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; overflow:hidden; }
-  canvas { display:block; width:100vw; height:100vh; cursor:grab; touch-action:none; }
-  canvas.drag { cursor:grabbing; }
+  #cv { display:block; width:100vw; height:100vh; cursor:grab; touch-action:none; }
+  #cv.drag { cursor:grabbing; }
   .panel { position:fixed; background:rgba(11,13,16,.84); border:1px solid #262b33; border-radius:6px;
     padding:8px 10px; backdrop-filter:blur(4px); }
   #top { top:10px; left:10px; max-width:440px; }
@@ -21,6 +21,18 @@
   #status { bottom:10px; left:10px; right:300px; font-variant-numeric:tabular-nums; color:var(--dim);
     white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   #status b { color:var(--fg); font-weight:500; }
+  #meas { top:52px; left:10px; max-width:min(620px, calc(100vw - 300px)); font-variant-numeric:tabular-nums; display:none; }
+  #meas td:last-child { white-space:normal; }
+  #meas table { border-collapse:collapse; margin-top:4px; }
+  #meas td { padding:1px 8px 1px 0; white-space:nowrap; }
+  #meas .x { float:right; cursor:pointer; color:var(--dim); margin-left:10px; }
+  #meas .dim { color:var(--dim); }
+  #meas canvas { display:block; width:440px; height:230px; margin-top:6px; background:#0f1217; border-radius:4px; cursor:default; }
+  #meas a { color:var(--acc); }
+  #ctl button { background:#1b2230; color:var(--fg); border:1px solid #2f3a4d; border-radius:4px; padding:2px 8px;
+    font:inherit; cursor:pointer; }
+  #ctl button.on { background:#3a3416; border-color:#8a7a2a; }
+  #cv.measure { cursor:crosshair; }
   #net { bottom:10px; right:10px; font-variant-numeric:tabular-nums; color:var(--dim); width:260px; }
   #net b { color:var(--fg); font-weight:500; }
   #bar { height:3px; background:#1d232b; border-radius:2px; margin-top:5px; overflow:hidden; }
@@ -45,9 +57,19 @@
   <input id="soft" type="range" min="0" max="100" value="70">
   <label for="always">Full res at any zoom</label>
   <span><input id="always" type="checkbox"></span>
+  <label for="gaia">Gaia DR3</label>
+  <span><input id="gaia" type="checkbox">
+    <select id="gmag" title="magnitude limit" style="width:auto">
+      <option value="15">G &lt; 15</option><option value="17">G &lt; 17</option>
+      <option value="19" selected>G &lt; 19</option><option value="21">G &lt; 21</option></select></span>
+  <label for="measure">Magnitude</label>
+  <span><button id="measure" title="Drag from the star outward to set the radius (or Shift+drag at any time). Esc clears.">○ Draw circle</button></span>
+  <label for="contrast">Contrast</label>
+  <span><button id="contrast" title="Drag from the host star outward to the largest separation (click: 2&quot;). Esc clears.">◎ Contrast curve</button></span>
 </div>
+<div id="meas" class="panel"></div>
 
-<div id="status" class="panel">Drag to pan · scroll to zoom · north up, east left</div>
+<div id="status" class="panel">Drag to pan · scroll to zoom · Shift+drag to measure · north up, east left</div>
 <div id="net" class="panel"><span id="nettxt">idle</span><div id="bar"><i></i></div></div>
 
 <script>window.MANIFEST = {"programme":1087,"filter":"F146","centre":[290.6666667,44.5],"plane_scale_arcsec":0.055,"base":"https://stpubdata.s3.amazonaws.com/roman/public/1087/L3/","regions":[{"name":"278p46","n":9,"bbox":[-543007.3957334777,-530757.7983107804,-2028.6756896436132,18098.472590024467],"kb":3},{"name":"278p50","n":44,"bbox":[-468826.7273846432,-449922.243339871,235135.73632616166,293633.429449589],"kb":14},{"name":"280p42","n":1401,"bbox":[-545328.2566452471,-402429.30006525037,-192813.44956116978,-7312.308590504489],"kb":448},{"name":"281p46","n":3441,"bbox":[-535915.5315703914,-331524.029082994,-33430.682977980425,239735.45145123926],"kb":1098},{"name":"282p50","n":2343,"bbox":[-465832.00647721125,-263369.10310180474,215587.6853350122,397148.0903598583],"kb":749},{"name":"284p38","n":1142,"bbox":[-367505.9447339456,-254625.94298981424,-458377.17423326895,-285655.85198547435],"kb":366},{"name":"284p42","n":4735,"bbox":[-426230.755369862,-238286.80933764242,-297619.25622819253,-23722.431444862923],"kb":1517},{"name":"285p46","n":5010,"bbox":[-357302.65058722935,-165011.78678672298,-46916.027220626005,227713.32810521132],"kb":1597},{"name":"286p50","n":5254,"bbox":[-284174.4996415082,-88185.07570933497,205703.96015138968,465911.7026576579],"kb":1679},{"name":"287p38","n":3214,"bbox":[-270418.287134337,-80068.1279603647,-481328.77867409796,-293592.4461340531],"kb":1029},{"name":"287p42","n":5365,"bbox":[-258696.4729245268,-74048.56565726096,-304134.4663469381,-37366.65966226328],"kb":1717},{"name":"288p53","n":1331,"bbox":[-150803.6145437997,-12622.634979318565,455736.36557173106,545382.5317469129],"kb":425},{"name":"289p46","n":5182,"bbox":[-179529.32040247822,3068.8129954460646,-52320.25364256283,215477.73725791575],"kb":1649},{"name":"290p50","n":7300,"bbox":[-103162.81623002655,84690.17127323974,205388.31758696274,462508.8411283341],"kb":2320},{"name":"291p38","n":4260,"bbox":[-84055.84626052283,99848.48161952806,-533530.0792374588,-300102.84623685246],"kb":1360},{"name":"291p42","n":6705,"bbox":[-83990.03540979291,94232.67736281116,-304065.8758861469,-43901.462696541785],"kb":2142},{"name":"292p46","n":4410,"bbox":[-6802.758083393081,175585.12200436293,-52349.06409885781,215297.62637792632],"kb":1404},{"name":"292p53","n":500,"bbox":[-21018.106104124337,169751.13067120456,455757.32440107944,534134.2919289208],"kb":159},{"name":"294p38","n":3291,"bbox":[89539.49861767456,272720.027461294,-488361.79623924836,-292983.73737328895],"kb":1053},{"name":"294p42","n":7135,"bbox":[84005.221069354,269066.156065402,-303745.45436166786,-36751.434179683616],"kb":2283},{"name":"295p50","n":4674,"bbox":[72351.2920948197,265379.8186427294,205227.02499965494,471033.9755387206],"kb":1493},{"name":"296p46","n":5009,"bbox":[162101.7598739566,353344.56869533024,-47123.75628005969,227353.26229694256],"kb":1597},{"name":"297p53","n":71,"bbox":[165276.97517142165,262957.6283417523,460309.8912330166,478896.5438108763],"kb":22},{"name":"298p38","n":820,"bbox":[264985.1893792254,412302.81256380514,-384140.48445701884,-281745.7494444352],"kb":263},{"name":"298p42","n":5217,"bbox":[247997.5932916523,443611.04163720785,-297018.86335777125,-26802.083430065446],"kb":1670},{"name":"299p50","n":2707,"bbox":[239699.52271845058,427563.962758245,214116.07059990359,473061.28490376123],"kb":865},{"name":"300p46","n":2041,"bbox":[327835.1473840205,526961.0030817052,-32290.33109554049,233955.37750709272],"kb":652},{"name":"301p42","n":463,"bbox":[420897.7067092664,524156.91879147163,-281539.1640348206,-9036.68742129315],"kb":148},{"name":"304p46","n":48,"bbox":[512771.8190436937,530613.2048680634,40451.00769553672,103628.93647728258],"kb":15}],"overview":{"umax":530613.2048680634,"vmax":545382.5317469129,"sc":131.70319958305316,"w":8170,"h":8192,"low":"overview/low.jpg","low_scale":4.0,"tile":2048,"ntx":4,"nty":4,"tiles":"overview/t{i}_{j}.jpg"},"ncoadds":93122,"data_gb":6771,"built":"2026-12-17"};</script>
@@ -357,11 +379,25 @@ function getTile(c, k, ds) {
   return t;
 }
 
-// Visits overlap (2-4 layers). A lower coadd's chunk is fetched only if, somewhere in view, every coadd above it is
-// known to have no data (gap, edge) there; while an upper chunk it depends on is still loading, the decision waits.
-// Coverage is tested on a grid of points (4 coadd px apart, at most 20,000 per chunk, edges included) over the
-// chunk's part of the view, so masked specks of a few pixels are filled from the layer below too.
-const failed = new Set();
+// One visit per spot: visits overlap (2-12 layers), and the top coadd (most catalogue sources) is drawn and fetched.
+// A lower coadd's chunk is fetched only where every coadd above has no data over a patch >= GAP_PX wide (coverage
+// gaps, edges, partial coverage): the test point and 4 points GAP_PX/2 away must all be empty. Smaller holes
+// (masked star cores, cosmic-ray masks) do not pull in a whole ~4 MB stripe of another visit; the previews below
+// show through them. While an upper chunk it depends on is still loading, the decision waits.
+const failed = new Set(), GAP_PX = 32;
+function aboveState(above, u, v) {             // "data" | "empty" | "unknown" at plane (u, v) over all upper layers
+  let unknown = false;
+  for (const a of above) {
+    if (u < a.bb[0] || u > a.bb[1] || v < a.bb[2] || v > a.bb[3]) continue;
+    const [fx, fy] = plane2pix(a, u, v), ax = Math.round(fx), ay = Math.round(fy);
+    if (ax < 0 || ay < 0 || ax >= a.nx || ay >= a.ny) continue;
+    const e = ay * a.nx + ax, kk = (e / a.chunk_elems) | 0, K = key(a, kk), f = cache.get(K);
+    if (!f) { if (!failed.has(K)) unknown = true; continue; }
+    const val = f[e - kk * a.chunk_elems];
+    if (val === val && val !== 0) return "data";
+  }
+  return unknown ? "unknown" : "empty";
+}
 function coverage(c, k, above) {               // "gap" | "covered" | "unknown"
   const ce = c.chunk_elems, nx = c.nx;
   const r0 = Math.max(0, Math.floor(k * ce / nx)), r1 = Math.min(c.ny - 1, Math.floor(((k + 1) * ce - 1) / nx));
@@ -369,25 +405,22 @@ function coverage(c, k, above) {               // "gap" | "covered" | "unknown"
   const x0 = Math.max(0, Math.min(...px.map(p => p[0]))), x1 = Math.min(nx - 1, Math.max(...px.map(p => p[0])));
   const y0 = Math.max(r0, Math.min(...px.map(p => p[1]))), y1 = Math.min(r1, Math.max(...px.map(p => p[1])));
   if (x0 > x1 || y0 > y1) return "covered";
-  const step = Math.max(4, Math.sqrt((x1 - x0 + 1) * (y1 - y0 + 1) / 20000));
+  const step = Math.max(GAP_PX / 2, Math.sqrt((x1 - x0 + 1) * (y1 - y0 + 1) / 4000)), h = GAP_PX / 2;
   const ny_ = Math.ceil((y1 - y0) / step) + 1, nx_ = Math.ceil((x1 - x0) / step) + 1;    // grid includes the edges
   let unknown = false;
   for (let iy = 0; iy < ny_; iy++) for (let ix = 0; ix < nx_; ix++) {
     const y = ny_ > 1 ? y0 + (y1 - y0) * iy / (ny_ - 1) : y0, x = nx_ > 1 ? x0 + (x1 - x0) * ix / (nx_ - 1) : x0;
     const [u, v] = pix2plane(c, x, y), [sx, sy] = p2s(u, v);
     if (sx < 0 || sy < 0 || sx > W || sy > H) continue;           // outside the (rotated) view
-    let state = "gap";
-    for (const a of above) {
-      if (u < a.bb[0] || u > a.bb[1] || v < a.bb[2] || v > a.bb[3]) continue;
-      const [fx, fy] = plane2pix(a, u, v), ax = Math.round(fx), ay = Math.round(fy);
-      if (ax < 0 || ay < 0 || ax >= a.nx || ay >= a.ny) continue;
-      const e = ay * a.nx + ax, kk = (e / a.chunk_elems) | 0, K = key(a, kk), f = cache.get(K);
-      if (!f) { if (failed.has(K)) continue; state = "unknown"; break; }
-      const val = f[e - kk * a.chunk_elems];
-      if (val === val && val !== 0) { state = "covered"; break; }
+    let st = aboveState(above, u, v);
+    if (st === "data") continue;
+    if (st === "unknown") { unknown = true; continue; }
+    for (const [dx, dy] of [[h, 0], [-h, 0], [0, h], [0, -h]]) {   // is the hole at least GAP_PX wide?
+      const q = aboveState(above, ...pix2plane(c, x + dx, y + dy));
+      if (q !== "empty") { st = q; break; }
     }
-    if (state === "gap") return "gap";
-    if (state === "unknown") unknown = true;
+    if (st === "empty") return "gap";
+    if (st === "unknown") unknown = true;
   }
   return unknown ? "unknown" : "covered";
 }
@@ -408,7 +441,7 @@ function wantedChunks() {
   return want.sort((p, q) => p[2] - q[2]).map(w => [w[0], w[1]]);
 }
 function schedule() {
-  updateView(); if (M && view.z > 1e-8) { updateHash(); updateVisitList(); }
+  updateView(); if (M && view.z > 1e-8) { updateHash(); updateVisitList(); gaiaQuery(); }
   if (M.regions && view.z >= REGION_ZOOM)            // region files that the view reaches
     for (const R of M.regions)
       if (!regionState.has(R.name) && R.bbox[1] >= VB[0] && R.bbox[0] <= VB[1] && R.bbox[3] >= VB[2] && R.bbox[2] <= VB[3])
@@ -423,6 +456,430 @@ function schedule() {
   for (const [c, k] of w) { const K = key(c, k); if (cache.has(K)) { const f = cache.get(K); cache.delete(K); cache.set(K, f); } }
   queue = w.filter(([c, k]) => !cache.has(key(c, k)) && !pending.has(key(c, k)));
   pump(); updateNet();
+}
+
+// ---------- Gaia DR3 overlay ----------
+// Queried live from VizieR (CfA mirror first: it allows cross-origin reads; CDS as fallback) for a circle around the
+// view, brightest first, at most GAIA_MAX stars. Re-queried only when the view leaves that circle or the magnitude
+// limit changes. Positions are moved from the Gaia epoch (2016.0) to the Roman epoch with the proper motions
+// (10 yr x up to tens of mas/yr = several 0.055" pixels).
+const GAIA_URLS = ["https://vizier.cfa.harvard.edu/viz-bin/asu-tsv", "https://vizier.cds.unistra.fr/viz-bin/asu-tsv"];
+const GAIA_ZOOM = 0.04, GAIA_MAX = 10000, ROMAN_EPOCH = 2026.85;
+let gaia = { stars: [], c: null, r: 0, glim: 0, loading: false, again: false, err: null, truncated: false };
+function angsep(a1, d1, a2, d2) {
+  const r = D2R, x = Math.sin((d2 - d1) * r / 2) ** 2 + Math.cos(d1 * r) * Math.cos(d2 * r) * Math.sin((a2 - a1) * r / 2) ** 2;
+  return 2 * Math.asin(Math.sqrt(x)) / r;
+}
+function parseTSV(txt) {
+  const lines = txt.split("\n").filter(l => l && l[0] !== "#");
+  const head = lines[0].split("\t").map(h => h.trim()), col = n => head.indexOf(n), out = [];
+  const [iS, iR, iD, iG, iC, iPa, iPd] = ["Source", "RA_ICRS", "DE_ICRS", "Gmag", "BP-RP", "pmRA", "pmDE"].map(col);
+  const dt = ROMAN_EPOCH - 2016.0;
+  for (const l of lines.slice(3)) {                           // header, units, dashes
+    const f = l.split("\t"), ra = +f[iR], dec = +f[iD];
+    if (!Number.isFinite(ra) || !Number.isFinite(dec)) continue;
+    const pa = +f[iPa] || 0, pd = +f[iPd] || 0;
+    const ra1 = ra + pa * dt / 3.6e6 / Math.cos(dec * D2R), dec1 = dec + pd * dt / 3.6e6;
+    const [u, v] = sky2plane(ra1, dec1);
+    out.push({ id: f[iS].trim(), g: +f[iG], c: f[iC].trim() === "" ? NaN : +f[iC], u, v });
+  }
+  return out;
+}
+async function gaiaQuery() {
+  if (!$("gaia").checked || view.z < GAIA_ZOOM || !M) return;
+  const glim = +$("gmag").value, [ra, dec] = plane2sky(view.cu, view.cv);
+  const half = Math.hypot(W, H) / 2 / view.z * 0.055 / 3600;                 // deg
+  if (gaia.c && gaia.glim === glim && angsep(ra, dec, ...gaia.c) + half <= gaia.r) return;
+  if (gaia.loading) { gaia.again = true; return; }
+  const r = Math.min(1, 1.6 * half);
+  gaia.loading = true; gaia.err = null; updateNet();
+  const q = "?-source=I/355/gaiadr3&-out=Source,RA_ICRS,DE_ICRS,Gmag,BP-RP,pmRA,pmDE&-sort=Gmag" +
+    `&-out.max=${GAIA_MAX}&-c=${encodeURIComponent(`${ra.toFixed(6)} ${dec >= 0 ? "+" : ""}${dec.toFixed(6)}`)}` +
+    `&-c.rd=${r.toFixed(5)}&Gmag=${encodeURIComponent("<" + glim)}`;
+  let ok = false;
+  for (const url of GAIA_URLS) {
+    try {
+      const res = await fetch(url + q);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const stars = parseTSV(await res.text());
+      gaia = Object.assign(gaia, { stars, c: [ra, dec], r, glim, truncated: stars.length >= GAIA_MAX });
+      ok = true; break;
+    } catch (e) { console.warn("Gaia query failed", url, e); gaia.err = String(e); }
+  }
+  gaia.loading = false; if (ok) gaia.err = null;
+  updateNet(); requestDraw();
+  if (gaia.again) { gaia.again = false; gaiaQuery(); }
+}
+function gaiaShown() { return $("gaia").checked && view.z >= GAIA_ZOOM && gaia.stars.length; }
+
+// ---------- circle photometry ----------
+// Flux inside the drawn circle, sky-subtracted, on the coadd pixels (MJy/sr): 4x4 sub-pixel area weights; sky =
+// 3-sigma-clipped median in an annulus max(2.4", 1.5 r) to 1.17x that (the pipeline catalogue's 2.4-2.8" shape).
+// Same convention as the L4 catalogue aperNN fluxes (checked: agree to 0.1-0.6% at 0.1-0.8", median of 19 stars).
+// No aperture correction. Error from the sky scatter only (no Poisson term: the err array is not streamed).
+// AB = 31.4 - 2.5 log10(flux / nJy); 1 MJy/sr over a 0.055" pixel = 7.11e-14 sr -> 7.11e1 nJy.
+const TO_NJY = 1e15 * (0.055 / 206264.806) ** 2, MAX_MEAS = 6;
+let measuring = false, measDrag = null, meas = null, measSeq = 0;
+async function ensureChunk(c, k) {
+  const K = key(c, k);
+  if (cache.has(K)) return;
+  if (!pending.has(K)) { await fetchChunk(c, k); return; }
+  while (pending.has(K)) await new Promise(r => setTimeout(r, 100));
+}
+async function measureOne(c, u, v, rPlane) {
+  const A = c.affine, sc = Math.sqrt(Math.abs(A[0][0] * A[1][1] - A[0][1] * A[1][0]));
+  const [xc, yc] = plane2pix(c, u, v), r = rPlane / sc, ce = c.chunk_elems, nx = c.nx;
+  const rin = Math.max(2.4 / 0.055, 1.5 * r), rout = rin * 2.8 / 2.4, R = Math.ceil(rout) + 1;
+  const xi = Math.round(xc), yi = Math.round(yc);
+  if (xi - R < 0 || yi - R < 0 || xi + R >= nx || yi + R >= c.ny) return { c, note: "too close to the coadd edge" };
+  const k0 = ((yi - R) * nx / ce) | 0, k1 = (((yi + R) * nx + nx - 1) / ce) | 0, ks = [];
+  for (let k = k0; k <= k1; k++) ks.push(ensureChunk(c, k));
+  await Promise.all(ks);
+  const val = (x, y) => { const e = y * nx + x, k = (e / ce) | 0, f = cache.get(key(c, k)); return f ? f[e - k * ce] : NaN; };
+  const ann = [];
+  for (let y = yi - R; y <= yi + R; y++) for (let x = xi - R; x <= xi + R; x++) {
+    const d = Math.hypot(x - xc, y - yc);
+    if (d >= rin && d <= rout) { const q = val(x, y); if (q === q && q !== 0) ann.push(q); }
+  }
+  if (ann.length < 30) return { c, note: "no sky in the annulus" };
+  let a = ann, sky = 0, sig = 0;
+  for (let it = 0; it < 5; it++) {
+    a.sort((p, q) => p - q); sky = a[a.length >> 1];
+    sig = Math.sqrt(a.reduce((s_, q) => s_ + (q - sky) ** 2, 0) / a.length);
+    const b = a.filter(q => Math.abs(q - sky) < 3 * sig); if (b.length === a.length) break; a = b;
+  }
+  const Rc = Math.ceil(r) + 1, sub = [-0.375, -0.125, 0.125, 0.375];
+  let sum = 0, area = 0, masked = 0;
+  for (let y = yi - Rc; y <= yi + Rc; y++) for (let x = xi - Rc; x <= xi + Rc; x++) {
+    let w = 0;
+    for (const sy of sub) for (const sx of sub) if (Math.hypot(x + sx - xc, y + sy - yc) <= r) w++;
+    if (!w) continue;
+    w /= 16;
+    const q = val(x, y);
+    if (!(q === q) || q === 0) { masked += w; continue; }
+    sum += (q - sky) * w; area += w;
+  }
+  const flux = sum * TO_NJY, ferr = sig * Math.sqrt(area + area * area / a.length) * TO_NJY;
+  return { c, flux, ferr, mag: flux > 0 ? 31.4 - 2.5 * Math.log10(flux) : NaN, magerr: 1.0857 * ferr / Math.abs(flux),
+           masked, rin: rin * 0.055, rout: rout * 0.055, r: r * 0.055 };
+}
+async function runMeasure() {
+  const seq = ++measSeq, { u, v, r } = meas;
+  const here = [];
+  for (let j = C.length - 1; j >= 0 && here.length < MAX_MEAS; j--) {   // top layer first
+    const c = C[j];
+    if (!visible(c) || u < c.bb[0] || u > c.bb[1] || v < c.bb[2] || v > c.bb[3]) continue;
+    const [x, y] = plane2pix(c, u, v);
+    if (x >= 0 && y >= 0 && x < c.nx && y < c.ny) here.push(c);
+  }
+  meas.results = null; meas.n = here.length; showMeas();
+  if (!here.length) return;
+  const res = await Promise.all(here.map(c => measureOne(c, u, v, r)));
+  if (seq !== measSeq) return;                                  // a newer circle was drawn meanwhile
+  // coadds with no data at the centre (gaps) are not listed
+  meas.results = res.filter(q => q.note || q.flux === q.flux && !(q.masked > 0.9 * Math.PI * (q.r / 0.055) ** 2));
+  showMeas(); requestDraw(); updateNet();
+}
+function showMeas() {
+  const el = $("meas");
+  if (!meas || meas.r <= 0) { el.style.display = "none"; return; }
+  if (meas.kind === "cc") { showContrast(); return; }
+  const [ra, dec] = plane2sky(meas.u, meas.v);
+  let h = `<span class="x" title="clear (Esc)">✕</span><b>F146 in a ${(meas.r * 0.055).toFixed(2)}″ circle</b> ` +
+    `<span class="dim">at ${ra.toFixed(5)} ${dec >= 0 ? "+" : ""}${dec.toFixed(5)}</span>`;
+  if (meas.dragging) h += `<div class="dim">release to measure</div>`;
+  else if (!meas.n) h += `<div class="dim">no coadd here${M.regions && view.z < REGION_ZOOM ? " (zoom in first)" : ""}</div>`;
+  else if (!meas.results) h += `<div class="dim">measuring ${meas.n} coadd${meas.n > 1 ? "s" : ""}…</div>`;
+  else {
+    h += "<table>";
+    for (const q of meas.results) {
+      const lab = `<td class="dim">${q.c.visit} ${q.c.cell}</td>`;
+      if (q.note) { h += `<tr>${lab}<td colspan="3" class="dim">${q.note}</td></tr>`; continue; }
+      const m = q.mag === q.mag ? `<b>${q.mag.toFixed(2)}</b> ± ${Math.min(q.magerr, 9.99).toFixed(2)} AB` : "flux ≤ 0";
+      const fl = Math.abs(q.flux) >= 1e3 ? `${(q.flux / 1e3).toPrecision(3)} µJy` : `${q.flux.toPrecision(3)} nJy`;
+      const mk = q.masked > 0.05 ? ` <span title="masked (no-data) pixels inside the circle, e.g. a saturated core: the magnitude is too faint" style="color:#ffb347">⚠ ${q.masked.toFixed(1)} px masked</span>` : "";
+      h += `<tr>${lab}<td>${m}</td><td class="dim">${fl}</td><td>${mk}</td></tr>`;
+    }
+    h += "</table>";
+    if (meas.results.length) {
+      const q = meas.results.find(z => !z.note) || meas.results[0];
+      if (q.rin) h += `<div class="dim">sky ${q.rin.toFixed(2)}–${q.rout.toFixed(2)}″ annulus · no aperture correction · error from sky noise only</div>`;
+    } else h += `<div class="dim">no data at this position</div>`;
+    if (gaiaShown()) {
+      const inC = gaia.stars.filter(st => Math.hypot(st.u - meas.u, st.v - meas.v) <= meas.r).sort((p, q) => p.g - q.g);
+      h += `<div class="dim">Gaia DR3 in the circle: ${inC.length ? inC.slice(0, 3).map(st => `${st.id} G ${st.g.toFixed(2)}`).join(", ") +
+        (inC.length > 3 ? ` +${inC.length - 3}` : "") : "none"}</div>`;
+    }
+  }
+  el.innerHTML = h; el.style.display = "block";
+  el.querySelector(".x").onclick = clearMeas;
+}
+function clearMeas() { meas = null; measSeq++; showMeas(); requestDraw(); }
+function setMeasuring(on) { measuring = on; $("measure").classList.toggle("on", on); cv.classList.toggle("measure", on || ccMode); }
+
+// ---------- contrast curve (radial-profile subtraction) ----------
+// Per coadd covering the host (top layer first, <= MAX_MEAS):
+//  1. centre: intensity-weighted centroid within 0.3" of the click; saturated (no-data) core pixels count at the box
+//     maximum, so a saturated core is centred on its plateau;
+//  2. host flux: ring means over 0.3-1.5" (outside any saturated core) fitted as F * S(r) + sky, with S(r) the
+//     calibrated point-source profile (scripts/kepler_field/coadd_psf_profile.py: 135 isolated stars, 6 coadds);
+//  3. subtract the median radial profile (1-px rings);
+//  4. mask diffraction spikes: 2-degree angle bins whose median residual (over all radii) is high;
+//  5. at each separation (0.05" steps from 0.15" or the saturated core edge): non-overlapping 0.15" apertures
+//     (EE 0.404) around the ring; limit = mean + t(1 - FPF, n-1) * sd * sqrt(1 + 1/n) (Student-t small-sample
+//     correction, Mawet et al. 2014; FPF 2.87e-7 = Gaussian 5 sigma); companion flux = limit / EE.
+//  Dashed: the empirical limit 1.0 mag shallower (residual noise ~2.5x the formal value in the ONC search).
+const PSF_EE = { r: [0.05, 0.075, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.2, 1.4, 1.6, 2.0, 2.5],
+  v: [0.0793, 0.1624, 0.2503, 0.4041, 0.5275, 0.6292, 0.7119, 0.7719, 0.8118, 0.8378, 0.8566, 0.8819, 0.9, 0.915, 0.9274, 0.9378, 0.954, 0.9669, 0.9767, 0.9905, 1.0] };
+const PSF_S = { r: [0.2888, 0.3163, 0.3438, 0.3712, 0.3987, 0.4263, 0.4537, 0.4813, 0.5088, 0.5363, 0.5637, 0.5913, 0.6187, 0.6462,
+  0.6738, 0.7012, 0.7288, 0.7563, 0.7837, 0.8113, 0.8387, 0.8662, 0.8938, 0.9213, 0.9487, 0.9763, 1.0038, 1.0312, 1.0587, 1.0863,
+  1.1138, 1.1412, 1.1688, 1.1963, 1.2237, 1.2512, 1.2788, 1.3062, 1.3337, 1.3613, 1.3887, 1.4163, 1.4438, 1.4712, 1.4988],
+  v: [0.002559, 0.001927, 0.001411, 0.001056, 0.000778, 0.0005804, 0.0004421, 0.0003529, 0.0002832, 0.0002357, 0.0002029, 0.0001767,
+  0.0001562, 0.0001402, 0.0001229, 0.0001136, 0.0001026, 9.459e-05, 8.608e-05, 7.975e-05, 7.279e-05, 6.69e-05, 6.213e-05, 5.739e-05,
+  5.25e-05, 4.931e-05, 4.519e-05, 4.237e-05, 3.869e-05, 3.727e-05, 3.454e-05, 3.259e-05, 3.136e-05, 2.919e-05, 2.768e-05, 2.644e-05,
+  2.497e-05, 2.36e-05, 2.205e-05, 2.129e-05, 1.97e-05, 1.909e-05, 1.739e-05, 1.721e-05, 1.548e-05] };
+const CC_AP = 0.15, CC_EE = 0.4041, CC_FPF = 2.866516e-7, CC_STEP = 0.05;
+// Brightest-residual "candidate" threshold: around 9 isolated stars with no companion (v…017 286p50x46y46, F146
+// 15.6-18.4, 2" circle) the largest residual reached S/N 2.8-5.8 by chance (heavy tails, many trials); KOI-1623's
+// known companion comes out at 7.4.
+const CC_CAND = 7;
+let ccMode = false;
+function setContrastMode(on) { ccMode = on; $("contrast").classList.toggle("on", on); cv.classList.toggle("measure", on || measuring); }
+const interp = (T, r) => {                       // linear interpolation in a {r, v} table, clamped
+  if (r <= T.r[0]) return T.v[0];
+  for (let i = 1; i < T.r.length; i++) if (r <= T.r[i]) return T.v[i - 1] + (T.v[i] - T.v[i - 1]) * (r - T.r[i - 1]) / (T.r[i] - T.r[i - 1]);
+  return T.v[T.v.length - 1];
+};
+// Student-t quantile: regularized incomplete beta (continued fraction) + bisection
+function lgam(x) {
+  const g = [76.18009172947146, -86.50532032941677, 24.01409824083091, -1.231739572450155, 0.1208650973866179e-2, -0.5395239384953e-5];
+  let y = x, t = x + 5.5; t -= (x + 0.5) * Math.log(t); let ser = 1.000000000190015;
+  for (const c of g) ser += c / ++y;
+  return -t + Math.log(2.5066282746310005 * ser / x);
+}
+function betacf(a, b, x) {
+  let qab = a + b, qap = a + 1, qam = a - 1, c = 1, d = 1 - qab * x / qap;
+  d = 1 / (Math.abs(d) < 1e-300 ? 1e-300 : d); let h = d;
+  for (let m = 1; m <= 300; m++) {
+    const m2 = 2 * m; let aa = m * (b - m) * x / ((qam + m2) * (a + m2));
+    d = 1 + aa * d; d = 1 / (Math.abs(d) < 1e-300 ? 1e-300 : d); c = 1 + aa / c; if (Math.abs(c) < 1e-300) c = 1e-300; h *= d * c;
+    aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2));
+    d = 1 + aa * d; d = 1 / (Math.abs(d) < 1e-300 ? 1e-300 : d); c = 1 + aa / c; if (Math.abs(c) < 1e-300) c = 1e-300;
+    const del = d * c; h *= del; if (Math.abs(del - 1) < 1e-12) break;
+  }
+  return h;
+}
+function ibeta(a, b, x) {
+  if (x <= 0) return 0; if (x >= 1) return 1;
+  const bt = Math.exp(lgam(a + b) - lgam(a) - lgam(b) + a * Math.log(x) + b * Math.log(1 - x));
+  return x < (a + 1) / (a + b + 2) ? bt * betacf(a, b, x) / a : 1 - bt * betacf(b, a, 1 - x) / b;
+}
+function tQuantile(p, nu) {                      // t with P(T > t) = 1 - p, for p close to 1
+  const tail = t => 0.5 * ibeta(nu / 2, 0.5, nu / (nu + t * t));
+  let lo = 0, hi = 1e7;
+  for (let i = 0; i < 200; i++) { const mid = Math.sqrt(lo * hi) || hi / 2; if (tail(mid) > 1 - p) lo = mid; else hi = mid; if (hi / lo < 1 + 1e-6 && lo > 0) break; }
+  return Math.sqrt(lo * hi);
+}
+const tCache = new Map();
+const tq = n => { if (!tCache.has(n)) tCache.set(n, tQuantile(1 - CC_FPF, n - 1)); return tCache.get(n); };
+
+async function contrastOne(c, u, v, rmax) {
+  const A = c.affine, sc = Math.sqrt(Math.abs(A[0][0] * A[1][1] - A[0][1] * A[1][0])), ce = c.chunk_elems, nx = c.nx, P_ = 0.055;
+  let [xc, yc] = plane2pix(c, u, v);
+  const Rpx = Math.ceil((Math.max(rmax / sc, 1.6 / P_)) + 6), xi = Math.round(xc), yi = Math.round(yc);
+  if (xi - Rpx < 0 || yi - Rpx < 0 || xi + Rpx >= nx || yi + Rpx >= c.ny) return { c, note: "too close to the coadd edge" };
+  const k0 = ((yi - Rpx) * nx / ce) | 0, k1 = (((yi + Rpx) * nx + nx - 1) / ce) | 0, ks = [];
+  for (let k = k0; k <= k1; k++) ks.push(ensureChunk(c, k));
+  await Promise.all(ks);
+  const N = 2 * Rpx + 1, box = new Float64Array(N * N);       // NaN = no data
+  let boxMax = -Infinity;
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const x = xi - Rpx + i, y = yi - Rpx + j, e = y * nx + x, k = (e / ce) | 0, f = cache.get(key(c, k));
+    const q = f ? f[e - k * ce] : NaN, val = (q === q && q !== 0) ? q : NaN;
+    box[j * N + i] = val; if (val > boxMax) boxMax = val;
+  }
+  const at = (i, j) => box[j * N + i];
+  // 1. centre (box coordinates)
+  let cx = xc - (xi - Rpx), cy = yc - (yi - Rpx);
+  for (let it = 0; it < 3; it++) {
+    const rr = 0.3 / P_; let sw = 0, sx = 0, sy = 0, base = Infinity;
+    for (let j = Math.floor(cy - rr); j <= Math.ceil(cy + rr); j++) for (let i = Math.floor(cx - rr); i <= Math.ceil(cx + rr); i++) {
+      if (Math.hypot(i - cx, j - cy) > rr) continue; const q = at(i, j); if (q === q && q < base) base = q;
+    }
+    for (let j = Math.floor(cy - rr); j <= Math.ceil(cy + rr); j++) for (let i = Math.floor(cx - rr); i <= Math.ceil(cx + rr); i++) {
+      if (Math.hypot(i - cx, j - cy) > rr) continue;
+      const q = at(i, j), w = (q === q ? q : boxMax) - base; if (w <= 0) continue;
+      sw += w; sx += w * i; sy += w * j;
+    }
+    if (sw > 0) { cx = sx / sw; cy = sy / sw; }
+  }
+  // saturated-core radius: largest radius (within 0.6") of a no-data pixel near the centre
+  let rsat = 0;
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const d = Math.hypot(i - cx, j - cy) * P_; if (d < 0.6 && !(at(i, j) === at(i, j)) && d > rsat) rsat = d;
+  }
+  // rings (1 px) out to the box edge: median and mean of finite pixels
+  const nr = Math.floor(Rpx) + 1, rings = Array.from({ length: nr }, () => []);
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const q = at(i, j); if (!(q === q)) continue;
+    const b = Math.floor(Math.hypot(i - cx, j - cy)); if (b < nr) rings[b].push(q);
+  }
+  const med = a => { if (!a.length) return NaN; const b = Float64Array.from(a).sort(); return b[b.length >> 1]; };
+  const ringMed = rings.map(med), ringMean = rings.map(a => a.length ? a.reduce((s_, q) => s_ + q, 0) / a.length : NaN);
+  // 2. host flux: ring mean = F * S(r) + sky over [max(0.3", rsat + 0.15"), 1.5"]
+  let Sxx = 0, Sx = 0, Sy = 0, Sxy = 0, n2 = 0;
+  for (let b = 0; b < nr; b++) {
+    const r = (b + 0.5) * P_; if (r < Math.max(0.3, rsat + 0.15) || r > 1.5 || !(ringMean[b] === ringMean[b])) continue;
+    const xS = interp(PSF_S, r), yv = ringMean[b];
+    Sxx += xS * xS; Sx += xS; Sy += yv; Sxy += xS * yv; n2++;
+  }
+  if (n2 < 5) return { c, note: "host profile not measurable" };
+  const Fpx = (n2 * Sxy - Sx * Sy) / (n2 * Sxx - Sx * Sx);    // host flux in MJy/sr x px
+  if (!(Fpx > 0)) return { c, note: "host flux fit failed" };
+  const Fhost = Fpx * TO_NJY, hostMag = 31.4 - 2.5 * Math.log10(Fhost);
+  // 3. residual = image - median radial profile (linear interpolation between ring centres)
+  const prof = r => { const b = r - 0.5, i0 = Math.max(0, Math.min(nr - 2, Math.floor(b))), t = Math.max(0, Math.min(1, b - i0));
+    const a0 = ringMed[i0], a1 = ringMed[i0 + 1]; return a0 === a0 && a1 === a1 ? a0 + (a1 - a0) * t : (a0 === a0 ? a0 : a1); };
+  const res = new Float64Array(N * N);
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const q = at(i, j); res[j * N + i] = q === q ? q - prof(Math.hypot(i - cx, j - cy)) : NaN; }
+  // 4. spikes: median residual per 2-degree bin over [rin, min(rmax, 2")], normalised by the ring noise
+  const rmaxAs = rmax / sc * P_, rin = Math.max(CC_AP + 0.05, rsat + CC_AP), rout = Math.min(rmaxAs, 2.0);   // arcsec
+  const ringSd = rings.map((a, b) => { const m = ringMed[b]; return 1.4826 * med(a.map(q => Math.abs(q - m))); });
+  const angVals = Array.from({ length: 180 }, () => []);
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const d = Math.hypot(i - cx, j - cy), r = d * P_; if (r < rin || r > rout) continue;
+    const q = res[j * N + i], sd = ringSd[Math.floor(d)]; if (!(q === q) || !(sd > 0)) continue;
+    const ang = (Math.atan2(j - cy, i - cx) * 180 / Math.PI + 360) % 360; angVals[Math.floor(ang / 2) % 180].push(q / sd);
+  }
+  const angMed = angVals.map(med), am = med(angMed.filter(q => q === q)), as = 1.4826 * med(angMed.filter(q => q === q).map(q => Math.abs(q - am)));
+  // the PSF's six-fold pattern makes every angle bin differ by ~1 sigma, so spikes are bins whose median residual is
+  // > 1.5 ring-sigma above the typical bin (KOI-1623: spikes at +2 to +2.6); at most 40% of angles, highest first
+  const spike = new Uint8Array(180);
+  angMed.map((q, b) => [q - am, b]).filter(([q]) => q > 1.5).sort((p, q) => q[0] - p[0]).slice(0, 24)
+    .forEach(([, b]) => { for (const db of [-1, 0, 1]) spike[(b + db + 180) % 180] = 1; });
+  const spikeFrac = spike.reduce((s_, q) => s_ + q, 0) / 180;
+  // 5. apertures around each separation
+  const ra = CC_AP / P_ / 1, sub = [-0.375, -0.125, 0.125, 0.375];
+  const apSum = (ax, ay) => {                    // sum of the residual in a 0.15" aperture; NaN if it touches no-data
+    let s_ = 0;
+    for (let j = Math.floor(ay - ra) - 1; j <= Math.ceil(ay + ra) + 1; j++) for (let i = Math.floor(ax - ra) - 1; i <= Math.ceil(ax + ra) + 1; i++) {
+      let w = 0; for (const sy of sub) for (const sx of sub) if (Math.hypot(i + sx - ax, j + sy - ay) <= ra) w++;
+      if (!w) continue; if (i < 0 || j < 0 || i >= N || j >= N) return NaN;
+      const q = res[j * N + i]; if (!(q === q)) return NaN; s_ += q * w / 16;
+    }
+    return s_;
+  };
+  const curve = [], peaks = [];
+  for (let r = Math.max(CC_AP, rsat + CC_AP); r <= rmaxAs + 1e-9; r += CC_STEP) {
+    const rp = r / P_, nAp = Math.floor(2 * Math.PI * rp / (2 * ra));
+    if (nAp < 3) continue;
+    const xs = [], pos = [];
+    for (let k = 0; k < nAp; k++) {
+      const th = 2 * Math.PI * k / nAp, ax = cx + rp * Math.cos(th), ay = cy + rp * Math.sin(th);
+      if (spike[Math.floor(((th * 180 / Math.PI) % 360) / 2) % 180]) continue;
+      const q = apSum(ax, ay); if (q === q) { xs.push(q); pos.push([ax, ay]); }
+    }
+    if (xs.length < 3) continue;
+    const n = xs.length, mean = xs.reduce((s_, q) => s_ + q, 0) / n, sd = Math.sqrt(xs.reduce((s_, q) => s_ + (q - mean) ** 2, 0) / (n - 1));
+    const lim = (mean + tq(n) * sd * Math.sqrt(1 + 1 / n)) * TO_NJY / CC_EE;
+    curve.push({ r, dm: -2.5 * Math.log10(lim / Fhost), n });
+    // brightest-residual search on a grid twice as fine in angle (overlapping apertures), against this ring's stats
+    for (let k = 0; k < 2 * nAp; k++) {
+      const th = Math.PI * k / nAp, ax = cx + rp * Math.cos(th), ay = cy + rp * Math.sin(th);
+      if (spike[Math.floor(((th * 180 / Math.PI) % 360) / 2) % 180]) continue;
+      const q = apSum(ax, ay); if (!(q === q)) continue;
+      peaks.push({ r, snr: (q - mean) / (sd * Math.sqrt(1 + 1 / n)), flux: q * TO_NJY / CC_EE, ax, ay });
+    }
+  }
+  if (!curve.length) return { c, note: "no usable separations" };
+  // brightest residual: position, PA (east of north), contrast
+  let best = null;
+  for (const p of peaks) if (!best || p.snr > best.snr) best = p;
+  if (best) {
+    const [bu, bv] = pix2plane(c, best.ax + xi - Rpx, best.ay + yi - Rpx), [hu, hv] = pix2plane(c, cx + xi - Rpx, cy + yi - Rpx);
+    best.u = bu; best.v = bv; best.pa = (Math.atan2(bu - hu, bv - hv) * 180 / Math.PI + 360) % 360;
+    best.sep = Math.hypot(bu - hu, bv - hv) * P_; best.dm = best.flux > 0 ? -2.5 * Math.log10(best.flux / Fhost) : NaN;
+  }
+  return { c, curve, hostMag, rsat, spikeFrac, best, centreShift: Math.hypot(cx - (xc - (xi - Rpx)), cy - (yc - (yi - Rpx))) * P_ };
+}
+async function runContrast() {
+  const seq = ++measSeq, { u, v, r } = meas, here = [];
+  for (let j = C.length - 1; j >= 0 && here.length < MAX_MEAS; j--) {
+    const c = C[j];
+    if (!visible(c) || u < c.bb[0] || u > c.bb[1] || v < c.bb[2] || v > c.bb[3]) continue;
+    const [x, y] = plane2pix(c, u, v);
+    if (x >= 0 && y >= 0 && x < c.nx && y < c.ny) here.push(c);
+  }
+  meas.results = null; meas.n = here.length; showMeas();
+  if (!here.length) return;
+  const res = [];
+  for (const c of here) { try { res.push(await contrastOne(c, u, v, r)); } catch (e) { res.push({ c, note: String(e) }); } }
+  if (seq !== measSeq) return;
+  meas.results = res; showMeas(); requestDraw();
+}
+const CC_COL = ["#ff6ad5", "#7fb4ff", "#9be36b", "#ffb347", "#c39bff", "#5ee0d0"];
+function showContrast() {
+  const el = $("meas");
+  const [ra, dec] = plane2sky(meas.u, meas.v);
+  let h = `<span class="x" title="clear (Esc)">✕</span><b>F146 contrast curve to ${(meas.r * 0.055).toFixed(1)}″</b> ` +
+    `<span class="dim">host at ${ra.toFixed(5)} ${dec >= 0 ? "+" : ""}${dec.toFixed(5)}</span>`;
+  if (meas.dragging) h += `<div class="dim">release to compute</div>`;
+  else if (!meas.n) h += `<div class="dim">no coadd here${M.regions && view.z < REGION_ZOOM ? " (zoom in first)" : ""}</div>`;
+  else if (!meas.results) h += `<div class="dim">computing ${meas.n} coadd${meas.n > 1 ? "s" : ""}…</div>`;
+  else {
+    const ok = meas.results.filter(q => q.curve);
+    h += `<canvas id="ccplot" width="440" height="230"></canvas><table>`;
+    meas.results.forEach(q => {
+      const col = q.curve ? CC_COL[ok.indexOf(q) % CC_COL.length] : "#888";
+      h += `<tr><td style="color:${col}">━</td><td class="dim">${q.c.visit} ${q.c.cell}</td>`;
+      if (!q.curve) { h += `<td colspan="2" class="dim">${q.note}</td></tr>`; return; }
+      const b = q.best, cand = b && b.snr >= CC_CAND ? `<b>brightest residual</b> ${b.sep.toFixed(2)}″ PA ${b.pa.toFixed(0)}° Δm ${b.dm.toFixed(2)} S/N ${b.snr.toFixed(1)}` :
+        `brightest residual S/N ${b ? b.snr.toFixed(1) : "–"} <span class="dim" title="isolated stars reach up to ~6 by chance">(candidate if ≥ ${CC_CAND})</span>`;
+      h += `<td>host ${q.hostMag.toFixed(2)}${q.rsat > 0 ? ` <span class="dim" title="saturated/no-data core; host flux from the PSF wings">(core masked to ${q.rsat.toFixed(2)}″)</span>` : ""}</td><td>${cand}</td></tr>`;
+    });
+    h += `</table><div class="dim">5σ-equivalent limit (Student-t, 0.15″ apertures) after radial-profile subtraction, spikes masked; ` +
+      `dashed: 1 mag shallower (empirical, ONC search). Host from the PSF wings (±0.1 mag on unsaturated stars). ` +
+      `Residual positions ±0.15″. · <a href="#" id="cccsv">CSV</a></div>`;
+  }
+  el.innerHTML = h; el.style.display = "block";
+  el.querySelector(".x").onclick = clearMeas;
+  if (meas.results) { drawCC(); const a = $("cccsv"); if (a) a.onclick = e => { e.preventDefault(); downloadCC(); }; }
+}
+function drawCC() {
+  const cvs = $("ccplot"); if (!cvs) return;
+  const g = cvs.getContext("2d"), Wp = cvs.width, Hp = cvs.height, L = 40, R = 10, T = 10, B = 28;
+  const ok = meas.results.filter(q => q.curve); if (!ok.length) return;
+  const xmax = meas.r * 0.055, all = ok.flatMap(q => q.curve.map(p => p.dm)).filter(Number.isFinite);
+  const ymax = Math.ceil(Math.max(...all, 1) + 0.5), ymin = Math.min(0, Math.floor(Math.min(...all) - 1));
+  const X = r => L + (Wp - L - R) * r / xmax, Y = d => T + (Hp - T - B) * (d - ymin) / (ymax - ymin);   // Δm grows downward
+  g.fillStyle = "#0f1217"; g.fillRect(0, 0, Wp, Hp);
+  g.strokeStyle = "#2a3039"; g.fillStyle = "#8a929c"; g.font = "10px -apple-system, sans-serif"; g.lineWidth = 1;
+  for (let d = ymin; d <= ymax; d++) { g.beginPath(); g.moveTo(L, Y(d)); g.lineTo(Wp - R, Y(d)); g.stroke(); g.textAlign = "right"; g.fillText(d, L - 4, Y(d) + 3); }
+  const xs = xmax > 3 ? 1 : xmax > 1.5 ? 0.5 : 0.25;
+  for (let x = 0; x <= xmax + 1e-9; x += xs) { g.beginPath(); g.moveTo(X(x), T); g.lineTo(X(x), Hp - B); g.stroke(); g.textAlign = "center"; g.fillText(x.toFixed(xs < 1 ? 2 : 0), X(x), Hp - B + 12); }
+  g.textAlign = "center"; g.fillText("separation (″)", L + (Wp - L - R) / 2, Hp - 3);
+  g.save(); g.translate(10, T + (Hp - T - B) / 2); g.rotate(-Math.PI / 2); g.fillText("Δm (5σ)", 0, 0); g.restore();
+  ok.forEach((q, k) => {
+    const col = CC_COL[k % CC_COL.length];
+    for (const [dash, off] of [[[], 0], [[4, 3], -1]]) {
+      if (off && k) continue;                                   // empirical curve for the top layer only
+      g.setLineDash(dash); g.strokeStyle = col; g.lineWidth = off ? 1 : 1.6; g.beginPath();
+      q.curve.forEach((p, i) => { const y = Y(p.dm + off); i ? g.lineTo(X(p.r), y) : g.moveTo(X(p.r), y); }); g.stroke();
+    }
+    g.setLineDash([]);
+    if (q.best && q.best.snr >= CC_CAND && Number.isFinite(q.best.dm)) { g.fillStyle = col; g.beginPath(); g.arc(X(q.best.sep), Y(q.best.dm), 3.5, 0, 2 * Math.PI); g.fill(); }
+  });
+}
+function downloadCC() {
+  const ok = meas.results.filter(q => q.curve), [ra, dec] = plane2sky(meas.u, meas.v);
+  const seps = [...new Set(ok.flatMap(q => q.curve.map(p => p.r.toFixed(3))))].sort((a, b) => a - b);
+  let txt = `# Roman WFI F146 contrast curve (5-sigma-equivalent, Student-t, radial-profile subtraction), host ${ra.toFixed(6)} ${dec.toFixed(6)}\n`;
+  txt += "# columns: separation_arcsec, then dmag per coadd (host mag in header)\n";
+  ok.forEach(q => { txt += `# ${q.c.oid} host_F146_AB=${q.hostMag.toFixed(3)}\n`; });
+  txt += "sep," + ok.map(q => q.c.visit + "_" + q.c.cell).join(",") + "\n";
+  for (const s_ of seps) txt += s_ + "," + ok.map(q => { const p = q.curve.find(z => z.r.toFixed(3) === s_); return p ? p.dm.toFixed(3) : ""; }).join(",") + "\n";
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([txt], { type: "text/csv" }));
+  a.download = `contrast_${ra.toFixed(4)}_${dec.toFixed(4)}.csv`; a.click();
 }
 
 // ---------- drawing ----------
@@ -490,6 +947,34 @@ function draw() {
     const h = M.half_arcmin * 60 / 0.055, [bx0, by0] = p2s(h, h), [bx1, by1] = p2s(-h, -h);
     ctx.setLineDash([4, 4]); ctx.strokeStyle = "rgba(255,255,255,.35)"; ctx.strokeRect(bx0, by0, bx1 - bx0, by1 - by0); ctx.setLineDash([]);
   }
+  // Gaia DR3 circles (r = 0.9" or 7 screen px, whichever is larger)
+  if (gaiaShown()) {
+    const rr = Math.max(7, 0.9 / 0.055 * z);
+    ctx.strokeStyle = "rgba(60,230,255,.9)"; ctx.lineWidth = 1.6; ctx.beginPath();
+    for (const st of gaia.stars) {
+      if (st.u < VB[0] || st.u > VB[1] || st.v < VB[2] || st.v > VB[3]) continue;
+      const [x, y] = p2s(st.u, st.v);
+      ctx.moveTo(x + rr, y); ctx.arc(x, y, rr, 0, 2 * Math.PI);
+    }
+    ctx.stroke();
+  }
+  // measurement circle and its sky annulus
+  if (meas && meas.r > 0 && meas.kind === "cc") {
+    const [x, y] = p2s(meas.u, meas.v);
+    ctx.lineWidth = 1.5; ctx.strokeStyle = "#ff6ad5"; ctx.beginPath(); ctx.arc(x, y, meas.r * z, 0, 2 * Math.PI); ctx.stroke();
+    const best = meas.results && meas.results.find(q => q.best && q.best.snr >= CC_CAND);   // brightest residual, if significant
+    if (best) {
+      const [bx, by] = p2s(best.best.u, best.best.v), rr = Math.max(6, 0.2 / 0.055 * z);
+      ctx.strokeStyle = "#ffd84a"; ctx.beginPath(); ctx.arc(bx, by, rr, 0, 2 * Math.PI); ctx.stroke();
+    }
+  } else if (meas && meas.r > 0) {
+    const [x, y] = p2s(meas.u, meas.v), r = meas.r * z, rin = Math.max(2.4 / 0.055, 1.5 * meas.r) * z, rout = rin * 2.8 / 2.4;
+    ctx.lineWidth = 1.5; ctx.strokeStyle = "#ffd84a"; ctx.beginPath(); ctx.arc(x, y, r, 0, 2 * Math.PI); ctx.stroke();
+    if (!meas.dragging) {
+      ctx.setLineDash([4, 4]); ctx.lineWidth = 1; ctx.strokeStyle = "rgba(255,216,74,.55)"; ctx.beginPath();
+      ctx.arc(x, y, rin, 0, 2 * Math.PI); ctx.moveTo(x + rout, y); ctx.arc(x, y, rout, 0, 2 * Math.PI); ctx.stroke(); ctx.setLineDash([]);
+    }
+  }
   // compass + scale bar
   ctx.fillStyle = ctx.strokeStyle = "#d7dbe0"; ctx.lineWidth = 1; ctx.font = "11px -apple-system, sans-serif";
   const as = z / 0.055, len = [0.5, 1, 2, 5, 10, 30, 60, 120, 300, 600, 1800, 3600, 7200].find(o => o * as > 80) || 7200;
@@ -509,6 +994,9 @@ function updateNet() {
     `<b>${(bytesTotal / 1e6).toFixed(1)} MB</b> streamed · ${chunksDone} chunks · ` +
     (fl.length ? `${fl.length + queue.length} to go` : "idle");
   document.querySelector("#bar i").style.width = t ? `${100 * l / t}%` : "0";
+  if ($("gaia").checked) $("nettxt").innerHTML += "<br>Gaia DR3: " + (view.z < GAIA_ZOOM ? "zoom in to show" :
+    gaia.loading ? "querying VizieR…" : gaia.err ? `query failed (${gaia.err})` :
+    `${gaia.stars.length} stars G < ${gaia.glim}${gaia.truncated ? " (brightest only)" : ""}`);
 }
 function showCursor(sx, sy) {
   const [u, v] = s2p(sx, sy), [ra, dec] = plane2sky(u, v);
@@ -523,6 +1011,15 @@ function showCursor(sx, sy) {
     info = ` · ${c.visit} ${c.cell} (${x}, ${y})` + (f ? ` · <b>${val.toPrecision(4)}</b> MJy/sr` : "");
     break;
   }
+  if (gaiaShown()) {                                          // nearest Gaia star within 8 screen px
+    let best = null, bd = 8;
+    for (const st of gaia.stars) {
+      const [x, y] = p2s(st.u, st.v), d = Math.hypot(x - sx, y - sy);
+      if (d < bd) { bd = d; best = st; }
+    }
+    if (best) info += ` · <b>Gaia DR3 ${best.id}</b> G ${best.g.toFixed(2)}` +
+      (Number.isFinite(best.c) ? ` BP−RP ${best.c.toFixed(2)}` : "");
+  }
   $("status").innerHTML = `RA <b>${ra.toFixed(5)}</b> ${sex(ra, true)} · Dec <b>${dec.toFixed(5)}</b> ${sex(dec, false)}` +
     info + ` · ${(0.055 / view.z).toPrecision(3)}″/screen px`;
 }
@@ -531,10 +1028,31 @@ function showCursor(sx, sy) {
 function resize() { W = cv.width = innerWidth; H = cv.height = innerHeight; requestDraw(); schedule(); }
 let drag = null, schedT = 0;
 const later = () => { clearTimeout(schedT); schedT = setTimeout(schedule, 120); };
-cv.addEventListener("pointerdown", e => { drag = [e.clientX, e.clientY]; cv.setPointerCapture(e.pointerId); cv.classList.add("drag"); });
-cv.addEventListener("pointerup", () => { drag = null; cv.classList.remove("drag"); schedule(); });
+cv.addEventListener("pointerdown", e => {
+  cv.setPointerCapture(e.pointerId);
+  if (measuring || ccMode || e.shiftKey) {                     // circle: centre here, radius by dragging
+    const [u, v] = s2p(e.clientX, e.clientY);
+    measDrag = [u, v]; meas = { u, v, r: 0, dragging: true, kind: ccMode ? "cc" : "phot" }; measSeq++; showMeas(); return;
+  }
+  drag = [e.clientX, e.clientY]; cv.classList.add("drag");
+});
+cv.addEventListener("pointerup", () => {
+  if (measDrag) {
+    measDrag = null; meas.dragging = false;
+    if (meas.kind === "cc") {                                  // contrast: 0.6-5" (a click: 2")
+      meas.r = meas.r * view.z < 3 ? 2 / 0.055 : Math.min(5 / 0.055, Math.max(0.6 / 0.055, meas.r));
+      setMeasuring(false); setContrastMode(false); requestDraw(); runContrast(); return;
+    }
+    if (meas.r * view.z < 3) meas.r = 0.6 / 0.055;            // a click: 0.6" circle
+    setMeasuring(false); requestDraw(); runMeasure(); return;
+  }
+  drag = null; cv.classList.remove("drag"); schedule();
+});
 cv.addEventListener("pointermove", e => {
-  if (drag) {
+  if (measDrag) {
+    const [u, v] = s2p(e.clientX, e.clientY);
+    meas.r = Math.min(10 / 0.055, Math.hypot(u - measDrag[0], v - measDrag[1])); showMeas(); requestDraw();
+  } else if (drag) {
     view.cu -= P * (e.clientX - drag[0]) / view.z; view.cv += (e.clientY - drag[1]) / view.z;
     drag = [e.clientX, e.clientY]; requestDraw(); later();
   }
@@ -565,6 +1083,10 @@ $("goto").addEventListener("keydown", e => {
 });
 for (const id of ["white", "soft"]) $(id).addEventListener("input", () => { buildLUT(); requestDraw(); });
 $("always").addEventListener("change", schedule);
+$("measure").onclick = () => { setContrastMode(false); setMeasuring(!measuring); };
+$("contrast").onclick = () => { setMeasuring(false); setContrastMode(!ccMode); };
+addEventListener("keydown", e => { if (e.key === "Escape") { setMeasuring(false); setContrastMode(false); clearMeas(); } });
+for (const id of ["gaia", "gmag"]) $(id).addEventListener("change", () => { gaiaQuery(); updateNet(); requestDraw(); });
 $("visit").addEventListener("change", () => { requestDraw(); schedule(); });
 addEventListener("resize", resize);
 
