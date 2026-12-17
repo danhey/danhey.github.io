@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Roman WFI F146 — Kepler field (streaming viewer)</title>
+<style>
+  :root { --bg:#0b0d10; --fg:#d7dbe0; --dim:#8a929c; --acc:#7fb4ff; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--fg);
+    font:13px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; overflow:hidden; }
+  canvas { display:block; width:100vw; height:100vh; cursor:grab; touch-action:none; }
+  canvas.drag { cursor:grabbing; }
+  .panel { position:fixed; background:rgba(11,13,16,.84); border:1px solid #262b33; border-radius:6px;
+    padding:8px 10px; backdrop-filter:blur(4px); }
+  #top { top:10px; left:10px; max-width:440px; }
+  #top h1 { font-size:14px; margin:0; font-weight:600; }
+  #ctl { top:10px; right:10px; display:grid; grid-template-columns:auto 160px; gap:6px 10px; align-items:center; }
+  #ctl label { color:var(--dim); }
+  #ctl input[type=text], #ctl select { width:150px; background:#14181d; color:var(--fg); border:1px solid #2c323b;
+    border-radius:4px; padding:3px 5px; font:inherit; }
+  #status { bottom:10px; left:10px; right:300px; font-variant-numeric:tabular-nums; color:var(--dim);
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #status b { color:var(--fg); font-weight:500; }
+  #net { bottom:10px; right:10px; font-variant-numeric:tabular-nums; color:var(--dim); width:260px; }
+  #net b { color:var(--fg); font-weight:500; }
+  #bar { height:3px; background:#1d232b; border-radius:2px; margin-top:5px; overflow:hidden; }
+  #bar i { display:block; height:100%; width:0; background:var(--acc); transition:width .15s; }
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+
+<div id="top" class="panel">
+  <h1>Roman WFI F146 · Kepler field (PID 1087)</h1>
+</div>
+
+<div id="ctl" class="panel">
+  <label for="goto">Go to RA Dec</label>
+  <input id="goto" type="text" placeholder="285.9060 49.2874">
+  <label for="visit">Visit</label>
+  <select id="visit"><option value="">all (best on top)</option></select>
+  <label for="white">White level</label>
+  <input id="white" type="range" min="0" max="100" value="40">
+  <label for="soft">Stretch</label>
+  <input id="soft" type="range" min="0" max="100" value="70">
+  <label for="always">Full res at any zoom</label>
+  <span><input id="always" type="checkbox"></span>
+</div>
+
+<div id="status" class="panel">Drag to pan · scroll to zoom · north up, east left</div>
+<div id="net" class="panel"><span id="nettxt">idle</span><div id="bar"><i></i></div></div>
+
+<script>window.MANIFEST = {"programme":1087,"filter":"F146","centre":[290.6666667,44.5],"plane_scale_arcsec":0.055,"base":"https://stpubdata.s3.amazonaws.com/roman/public/1087/L3/","regions":[{"name":"278p46","n":9,"bbox":[-543007.3957334777,-530757.7983107804,-2028.6756896436132,18098.472590024467],"kb":3},{"name":"278p50","n":44,"bbox":[-468826.7273846432,-449922.243339871,235135.73632616166,293633.429449589],"kb":14},{"name":"280p42","n":1401,"bbox":[-545328.2566452471,-402429.30006525037,-192813.44956116978,-7312.308590504489],"kb":448},{"name":"281p46","n":3441,"bbox":[-535915.5315703914,-331524.029082994,-33430.682977980425,239735.45145123926],"kb":1098},{"name":"282p50","n":2343,"bbox":[-465832.00647721125,-263369.10310180474,215587.6853350122,397148.0903598583],"kb":749},{"name":"284p38","n":1142,"bbox":[-367505.9447339456,-254625.94298981424,-458377.17423326895,-285655.85198547435],"kb":366},{"name":"284p42","n":4735,"bbox":[-426230.755369862,-238286.80933764242,-297619.25622819253,-23722.431444862923],"kb":1517},{"name":"285p46","n":5010,"bbox":[-357302.65058722935,-165011.78678672298,-46916.027220626005,227713.32810521132],"kb":1597},{"name":"286p50","n":5254,"bbox":[-284174.4996415082,-88185.07570933497,205703.96015138968,465911.7026576579],"kb":1679},{"name":"287p38","n":3214,"bbox":[-270418.287134337,-80068.1279603647,-481328.77867409796,-293592.4461340531],"kb":1029},{"name":"287p42","n":5365,"bbox":[-258696.4729245268,-74048.56565726096,-304134.4663469381,-37366.65966226328],"kb":1717},{"name":"288p53","n":1331,"bbox":[-150803.6145437997,-12622.634979318565,455736.36557173106,545382.5317469129],"kb":425},{"name":"289p46","n":5182,"bbox":[-179529.32040247822,3068.8129954460646,-52320.25364256283,215477.73725791575],"kb":1649},{"name":"290p50","n":7300,"bbox":[-103162.81623002655,84690.17127323974,205388.31758696274,462508.8411283341],"kb":2320},{"name":"291p38","n":4260,"bbox":[-84055.84626052283,99848.48161952806,-533530.0792374588,-300102.84623685246],"kb":1360},{"name":"291p42","n":6705,"bbox":[-83990.03540979291,94232.67736281116,-304065.8758861469,-43901.462696541785],"kb":2142},{"name":"292p46","n":4410,"bbox":[-6802.758083393081,175585.12200436293,-52349.06409885781,215297.62637792632],"kb":1404},{"name":"292p53","n":500,"bbox":[-21018.106104124337,169751.13067120456,455757.32440107944,534134.2919289208],"kb":159},{"name":"294p38","n":3291,"bbox":[89539.49861767456,272720.027461294,-488361.79623924836,-292983.73737328895],"kb":1053},{"name":"294p42","n":7135,"bbox":[84005.221069354,269066.156065402,-303745.45436166786,-36751.434179683616],"kb":2283},{"name":"295p50","n":4674,"bbox":[72351.2920948197,265379.8186427294,205227.02499965494,471033.9755387206],"kb":1493},{"name":"296p46","n":5009,"bbox":[162101.7598739566,353344.56869533024,-47123.75628005969,227353.26229694256],"kb":1597},{"name":"297p53","n":71,"bbox":[165276.97517142165,262957.6283417523,460309.8912330166,478896.5438108763],"kb":22},{"name":"298p38","n":820,"bbox":[264985.1893792254,412302.81256380514,-384140.48445701884,-281745.7494444352],"kb":263},{"name":"298p42","n":5217,"bbox":[247997.5932916523,443611.04163720785,-297018.86335777125,-26802.083430065446],"kb":1670},{"name":"299p50","n":2707,"bbox":[239699.52271845058,427563.962758245,214116.07059990359,473061.28490376123],"kb":865},{"name":"300p46","n":2041,"bbox":[327835.1473840205,526961.0030817052,-32290.33109554049,233955.37750709272],"kb":652},{"name":"301p42","n":463,"bbox":[420897.7067092664,524156.91879147163,-281539.1640348206,-9036.68742129315],"kb":148},{"name":"304p46","n":48,"bbox":[512771.8190436937,530613.2048680634,40451.00769553672,103628.93647728258],"kb":15}],"overview":{"umax":530613.2048680634,"vmax":545382.5317469129,"sc":131.70319958305316,"w":8170,"h":8192,"low":"overview/low.jpg","low_scale":4.0,"tile":2048,"ntx":4,"nty":4,"tiles":"overview/t{i}_{j}.jpg"},"ncoadds":93122,"data_gb":6771,"built":"2026-12-17"};</script>
+<script>
+"use strict";
+// ---------------------------------------------------------------------------------------------------------------
+// Streams Roman WFI L3 skycell coadds straight from the public S3 bucket (stpubdata: anonymous, CORS open).
+// Layer 1: preview PNGs (1080x1080, ~2 MB) where they are the plain downsample of the array.
+// Layer 2: full-resolution float32 pixels. A coadd's `data` array is one ASDF lz4 block of independent chunks of
+//   2^20 float32 (~210 rows of 5000 px, ~4 MB compressed). manifest.js lists each chunk's byte range, so only the
+//   chunks overlapping the view are fetched (HTTP Range), streamed, lz4-decoded here and cached (LRU).
+//   Each decoded chunk is stretched once into a canvas tile (binned 2-8x when zoomed out); frames only re-place
+//   tiles with a canvas transform, so panning costs ~nothing in JS.
+// Whole-field mode (manifest has `regions`): an overview mosaic (low-res image + 2048-px tiles) is always drawn;
+//   region files (regions/<name>.json, one per projection region) are fetched only when the view reaches them,
+//   previews only for coadds in view at zoom >= PREVIEW_ZOOM.
+// Placement: one TAN plane centred on the manifest centre, 0.055" units (u east, v north). Each coadd carries an
+//   affine pixel -> plane map fitted to its own source catalogue (same skycell names are NOT the same sky across
+//   visits, and about half the coadds have x running east, so names/gwcs are not used).
+// ---------------------------------------------------------------------------------------------------------------
+const P = -1;                                   // screen x = -u: east left
+const MAX_INFLIGHT = 6, CACHE_CHUNKS = 80, FULLRES_ZOOM = 0.5, PIX = 0.055 / 3600;
+const PREVIEW_ZOOM = 0.04, REGION_ZOOM = 0.02, MAX_PREVIEWS = 250, PREVIEW_INFLIGHT = 8;
+
+const cv = document.getElementById("cv"), ctx = cv.getContext("2d");
+const $ = id => document.getElementById(id);
+let M, C = [], view = { cu: 0, cv: 0, z: 1e-9 }, W = 0, H = 0, stats = null;
+const cache = new Map(), pending = new Map();     // key -> Float32Array (Map order = LRU) / {loaded,total}
+let bytesTotal = 0, chunksDone = 0, queue = [];
+let VB = [0, 0, 0, 0], visC = [], inView = [], nextId = 0;        // view box in the plane; coadds overlapping it
+const regionState = new Map();                     // name -> "loading" | "done" | "failed"
+const previewLRU = new Map(); let previewsLoading = 0;
+const ovTiles = new Map();                         // overview tiles "i_j" -> Image
+
+// ---------- lz4 block decompression (raw block format, as written by python-lz4 lz4.block) ----------
+function lz4Block(src, s, end, dst) {
+  let d = 0;
+  while (s < end) {
+    const tok = src[s++];
+    let lit = tok >> 4;
+    if (lit === 15) { let b; do { b = src[s++]; lit += b; } while (b === 255); }
+    dst.set(src.subarray(s, s + lit), d); s += lit; d += lit;
+    if (s >= end) break;
+    const o = src[s] | (src[s + 1] << 8); s += 2;
+    let ml = tok & 15;
+    if (ml === 15) { let b; do { b = src[s++]; ml += b; } while (b === 255); }
+    ml += 4;
+    let m = d - o;
+    if (o >= ml) { dst.copyWithin(d, m, m + ml); d += ml; }
+    else { for (let i = 0; i < ml; i++) dst[d++] = dst[m++]; }
+  }
+  return d;
+}
+
+// ---------- sky <-> plane (gnomonic about the manifest centre) ----------
+const D2R = Math.PI / 180;
+function plane2sky(u, v) {
+  const [a0, d0] = M.centre, xi = u * PIX * D2R, eta = v * PIX * D2R;
+  const den = Math.cos(d0 * D2R) - eta * Math.sin(d0 * D2R);
+  const ra = a0 + Math.atan2(xi, den) / D2R;
+  return [(ra + 360) % 360, Math.atan2(Math.sin(d0 * D2R) + eta * Math.cos(d0 * D2R), Math.hypot(xi, den)) / D2R];
+}
+function sky2plane(ra, dec) {
+  const [a0, d0] = M.centre, da = (ra - a0) * D2R, d = dec * D2R, e = d0 * D2R;
+  const cosc = Math.sin(e) * Math.sin(d) + Math.cos(e) * Math.cos(d) * Math.cos(da);
+  return [Math.cos(d) * Math.sin(da) / cosc / D2R / PIX,
+          (Math.cos(e) * Math.sin(d) - Math.sin(e) * Math.cos(d) * Math.cos(da)) / cosc / D2R / PIX];
+}
+function sex(v, h) {
+  if (h) v /= 15;
+  const s = v < 0 ? "-" : (h ? "" : "+"); v = Math.abs(v);
+  const a = Math.floor(v), b = Math.floor((v - a) * 60), c = ((v - a) * 60 - b) * 60;
+  return `${s}${String(a).padStart(2, "0")}:${String(b).padStart(2, "0")}:${c.toFixed(h ? 2 : 1).padStart(h ? 5 : 4, "0")}`;
+}
+
+// ---------- screen <-> plane <-> coadd pixel ----------
+const s2p = (sx, sy) => [view.cu + P * (sx - W / 2) / view.z, view.cv - (sy - H / 2) / view.z];
+const p2s = (u, v) => [W / 2 + P * (u - view.cu) * view.z, H / 2 - (v - view.cv) * view.z];
+function prepAffine(c) {                       // affine [[a0,a1,a2],[b0,b1,b2]]: (x,y) -> (u,v); and its inverse
+  const [[a0, a1, a2], [b0, b1, b2]] = c.affine, det = a0 * b1 - a1 * b0;
+  c.inv = [b1 / det, -a1 / det, -b0 / det, a0 / det, a2, b2];
+}
+const pix2plane = (c, x, y) => [c.affine[0][0] * x + c.affine[0][1] * y + c.affine[0][2],
+                                 c.affine[1][0] * x + c.affine[1][1] * y + c.affine[1][2]];
+function plane2pix(c, u, v) {
+  const [p, q, r, s, a2, b2] = c.inv, du = u - a2, dv = v - b2;
+  return [p * du + q * dv, r * du + s * dv];
+}
+const s2pix = (c, sx, sy) => plane2pix(c, ...s2p(sx, sy));
+function screenCorners(c) {
+  return [[-0.5, -0.5], [c.nx - 0.5, -0.5], [c.nx - 0.5, c.ny - 0.5], [-0.5, c.ny - 0.5]]
+    .map(([x, y]) => p2s(...pix2plane(c, x, y)));
+}
+const visible = c => !$("visit").value || c.visit === $("visit").value;
+
+// ---------- coadd records: pilot objects, or compact arrays from region files ----------
+// compact: [oid, nsrc, [a0,a1,a2,b0,b1,b2], nx, ny, data_start, [chunk lengths], preview_ok]
+function addCoadd(r) {
+  let c = r;
+  if (Array.isArray(r)) {
+    const [oid, nsrc, A, nx, ny, start, lens, prev] = r, chunks = [];
+    for (let p = start, k = 0; k < lens.length; k++) { chunks.push([p + 4, lens[k]]); p += 4 + lens[k]; }
+    c = { oid, nsrc, nx, ny, chunks, chunk_elems: 1 << 20, url: M.base + oid + "_coadd.asdf",
+          preview: prev ? M.base + oid + "_preview.png" : null, affine: [A.slice(0, 3), A.slice(3, 6)],
+          visit: oid.split("_")[2], cell: (oid.match(/_(\d+[pm]\d+x\d+y\d+)_/) || [])[1] };
+  }
+  c.i = nextId++;
+  prepAffine(c);
+  const cu = [], cvv = [];
+  for (const [x, y] of [[-0.5, -0.5], [c.nx - 0.5, -0.5], [c.nx - 0.5, c.ny - 0.5], [-0.5, c.ny - 0.5]]) {
+    const [u, v] = pix2plane(c, x, y); cu.push(u); cvv.push(v);
+  }
+  c.bb = [Math.min(...cu), Math.max(...cu), Math.min(...cvv), Math.max(...cvv)];
+  C.push(c);
+}
+function addCoadds(list) { list.forEach(addCoadd); C.sort((p, q) => p.nsrc - q.nsrc); }
+function updateView() {                          // plane box of the screen, and the coadds overlapping it
+  const [ua, va] = s2p(0, 0), [ub, vb] = s2p(W, H);
+  VB = [Math.min(ua, ub), Math.max(ua, ub), Math.min(va, vb), Math.max(va, vb)];
+  inView = C.filter(c => c.bb[1] >= VB[0] && c.bb[0] <= VB[1] && c.bb[3] >= VB[2] && c.bb[2] <= VB[3]);
+  visC = inView.filter(visible);
+}
+// Region files are scripts (regions/<name>.js calling kfRegion), not JSON: browsers refuse fetch() of local files,
+// but load <script> tags from disk, so the site also works opened straight from a folder (file://).
+// Visit list: only the visits with coadds in the current view (count of coadds each). A chosen visit stays in the
+// list after it leaves the view, marked as such, so the selection is never changed under the user.
+let visitKey = "";
+function updateVisitList() {
+  const sel = $("visit"), cur = sel.value, n = new Map();
+  for (const c of inView) n.set(c.visit, (n.get(c.visit) || 0) + 1);
+  const vs = [...n.keys()].sort();
+  if (cur && !n.has(cur)) vs.push(cur);
+  const k = cur + "|" + vs.map(v => v + ":" + (n.get(v) || 0)).join(",");
+  if (k === visitKey) return;
+  visitKey = k;
+  const all = M.regions && view.z < REGION_ZOOM ? "all · zoom in to choose" :
+    `all (best on top)${n.size ? ` · ${n.size} visit${n.size > 1 ? "s" : ""} here` : ""}`;
+  sel.innerHTML = `<option value="">${all}</option>` + vs.map(v =>
+    `<option value="${v}">${v} · ${n.has(v) ? `${n.get(v)} coadd${n.get(v) > 1 ? "s" : ""}` : "not in view"}</option>`).join("");
+  sel.value = cur;
+}
+function loadRegion(R) {
+  regionState.set(R.name, "loading"); updateNet();
+  const el = document.createElement("script");
+  el.src = `regions/${R.name}.js`;
+  el.onerror = () => { console.warn("region failed", R.name); regionState.set(R.name, "failed"); updateNet(); };
+  document.head.appendChild(el);
+}
+window.kfRegion = (name, rows) => {
+  addCoadds(rows); regionState.set(name, "done");
+  updateNet(); updateView(); requestDraw(); schedule();
+};
+// The PNGs have no alpha: no-data areas are opaque white, like saturated star cores. White areas that survive a
+// k x k opening (45 preview px ~ 12") and touch the image edge are made transparent; star cores are smaller or
+// interior. Thin gaps stay white.
+function keyNoData(img, k) {
+  const w = img.naturalWidth, h = img.naturalHeight, cvs = document.createElement("canvas");
+  cvs.width = w; cvs.height = h;
+  const g = cvs.getContext("2d"); g.drawImage(img, 0, 0);
+  const d = g.getImageData(0, 0, w, h), px = new Uint32Array(d.data.buffer);
+  let m = new Uint8Array(w * h);
+  for (let i = 0; i < m.length; i++) m[i] = (px[i] & 0xffffff) === 0xffffff ? 1 : 0;
+  const r = k >> 1;
+  const pass = (src, horiz, erode) => {          // box min (erode) / max (dilate) of width k along rows or columns
+    const out = new Uint8Array(w * h), n = horiz ? w : h, lines = horiz ? h : w;
+    for (let L = 0; L < lines; L++) {
+      const at = i => horiz ? L * w + i : i * w + L;
+      const val = i => (i < 0 || i >= n) ? (erode ? 1 : 0) : src[at(i)];
+      let cnt = 0;
+      for (let i = -r; i <= r; i++) cnt += val(i);
+      for (let i = 0; i < n; i++) {
+        out[at(i)] = erode ? (cnt === k ? 1 : 0) : (cnt > 0 ? 1 : 0);
+        cnt += val(i + r + 1) - val(i - r);
+      }
+    }
+    return out;
+  };
+  m = pass(pass(pass(pass(m, true, true), false, true), true, false), false, false);
+  const stack = [], comp = [];         // keep components touching the edge (star cores that survive are interior)
+  for (let i0 = 0; i0 < m.length; i0++) {
+    if (m[i0] !== 1) continue;
+    comp.length = 0; stack.push(i0); m[i0] = 2;
+    let edge = false;
+    while (stack.length) {
+      const i = stack.pop(); comp.push(i);
+      const x = i % w;
+      if (x === 0 || x === w - 1 || i < w || i >= m.length - w) edge = true;
+      for (const j of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w])
+        if (j >= 0 && j < m.length && m[j] === 1) { m[j] = 2; stack.push(j); }
+    }
+    if (edge) for (const i of comp) px[i] = 0;
+  }
+  g.putImageData(d, 0, 0);
+  return cvs;
+}
+function loadPreview(c) {
+  previewsLoading++;
+  const img = new Image(); img.crossOrigin = "anonymous";
+  img.onload = () => { previewsLoading--; try { c.img = keyNoData(img, 45); } catch (e) { c.img = img; } requestDraw(); schedule(); };
+  img.onerror = () => { previewsLoading--; schedule(); };
+  img.src = c.preview; c.img = "loading"; previewLRU.set(c, 1);
+  for (const [o] of previewLRU) {
+    if (previewLRU.size <= MAX_PREVIEWS) break;
+    if (visC.includes(o)) continue;
+    o.img = null; previewLRU.delete(o);
+  }
+}
+
+// ---------- stretch: asinh LUT over [sky - 3 sig, sky + white * sig] ----------
+const lut = new Uint8ClampedArray(4096); let lo = 0, scale = 1;
+function buildLUT() {
+  if (!stats) return;
+  const white = Math.pow(10, 1 + 3 * (+$("white").value / 100));      // 10 - 10^4 sigma
+  const a = Math.pow(10, 3 * (+$("soft").value / 100));                // 1 (linear) - 1000
+  lo = stats.sky - 3 * stats.sig; scale = 4095 / ((white + 3) * stats.sig);
+  tiles.clear(); tileBytes = 0;
+  for (let i = 0; i < 4096; i++) lut[i] = 255 * Math.asinh(a * i / 4095) / Math.asinh(a);
+}
+function estimateStats(f) {
+  const v = [];
+  for (let i = 0; i < f.length; i += 37) if (Number.isFinite(f[i]) && f[i] !== 0) v.push(f[i]);
+  if (v.length < 1000) return null;
+  v.sort((p, q) => p - q);
+  const med = v[v.length >> 1], dev = v.map(x => Math.abs(x - med)).sort((p, q) => p - q);
+  return { sky: med, sig: 1.4826 * dev[dev.length >> 1] || 1e-3 };
+}
+
+// ---------- chunk streaming ----------
+const key = (c, k) => c.i * 1000 + k;
+async function fetchChunk(c, k) {
+  const K = key(c, k), [o, L] = c.chunks[k], st = { loaded: 0, total: L };
+  pending.set(K, st); updateNet();
+  try {
+    const r = await fetch(c.url, { headers: { Range: `bytes=${o}-${o + L - 1}` } });
+    if (r.status !== 206) throw new Error(`HTTP ${r.status}`);
+    const buf = new Uint8Array(L), rd = r.body.getReader();
+    for (let p = 0; ;) {                                       // bytes arrive in pieces; progress as they do
+      const { done, value } = await rd.read();
+      if (done) break;
+      buf.set(value, p); p += value.length; st.loaded = p; bytesTotal += value.length; updateNet();
+    }
+    const n = buf[0] | (buf[1] << 8) | (buf[2] << 16) | (buf[3] << 24);    // raw size, little-endian
+    const out = new Uint8Array(n);
+    lz4Block(buf, 4, L, out);
+    const f = new Float32Array(out.buffer);
+    cache.set(K, f); chunksDone++;
+    while (cache.size > CACHE_CHUNKS) { const old = cache.keys().next().value; cache.delete(old); dropTiles(old); }
+    dropTiles(key(c, k - 1)); dropTiles(key(c, k + 1));        // neighbours' boundary rows can now be completed
+    if (!stats && (stats = estimateStats(f))) buildLUT();
+  } catch (e) {
+    console.warn("chunk failed", c.oid, k, e);
+    failed.add(K);
+  } finally {
+    pending.delete(K); updateNet(); requestDraw(); pump(); later();     // lower layers may now be decidable
+  }
+}
+function pump() {
+  while (pending.size < MAX_INFLIGHT && queue.length) {
+    const [c, k] = queue.shift();
+    if (!cache.has(key(c, k)) && !pending.has(key(c, k))) fetchChunk(c, k);
+  }
+}
+function visibleChunks(c) {                     // [k0, k1] of chunks whose rows overlap the screen, or null
+  const px = [[0, 0], [W, 0], [W, H], [0, H]].map(([sx, sy]) => s2pix(c, sx, sy));
+  const x0 = Math.min(...px.map(p => p[0])), x1 = Math.max(...px.map(p => p[0]));
+  const y0 = Math.max(0, Math.floor(Math.min(...px.map(p => p[1])))), y1 = Math.min(c.ny - 1, Math.ceil(Math.max(...px.map(p => p[1]))));
+  if (x1 < -0.5 || x0 > c.nx - 0.5 || y0 > y1) return null;
+  return [Math.floor(y0 * c.nx / c.chunk_elems), Math.min(c.chunks.length - 1, Math.floor((y1 * c.nx + c.nx - 1) / c.chunk_elems))];
+}
+
+// ---------- tiles: each chunk stretched ONCE into its own canvas (binned by ds when zoomed out), then only moved ----
+// Dragging just re-draws these canvases with a transform (GPU), instead of re-sampling every screen pixel in JS.
+const tiles = new Map(), TILE_BYTES = 400e6;      // key "K:ds" -> {cv, r0}; LRU by insertion order
+let tileBytes = 0;
+function dropTiles(K) {
+  for (const ds of [1, 2, 4, 8]) { const t = tiles.get(K + ":" + ds); if (t) { tileBytes -= t.bytes; tiles.delete(K + ":" + ds); } }
+}
+function getTile(c, k, ds) {
+  const K = key(c, k), id = K + ":" + ds;
+  let t = tiles.get(id);
+  if (t) { tiles.delete(id); tiles.set(id, t); return t; }
+  const f = cache.get(K);
+  if (!f || !stats) return null;
+  const nx = c.nx, ce = c.chunk_elems;
+  const r0 = Math.floor(k * ce / nx), r1 = Math.min(c.ny - 1, Math.floor(((k + 1) * ce - 1) / nx));
+  const w = Math.ceil(nx / ds), h = Math.floor((r1 - r0) / ds) + 1;
+  const cvs = document.createElement("canvas"); cvs.width = w; cvs.height = h;
+  const g2 = cvs.getContext("2d"), img = g2.createImageData(w, h), px = new Uint32Array(img.data.buffer);
+  const prev = cache.get(K - 1), next = cache.get(K + 1);   // partial first/last rows live in the neighbours
+  for (let j = 0; j < h; j++) {
+    const y = r0 + j * ds;
+    for (let i = 0; i < w; i++) {
+      const e = y * nx + i * ds, kk = (e / ce) | 0;
+      const src = kk === k ? f : kk === k - 1 ? prev : next;
+      if (!src) continue;
+      const v = src[e - kk * ce];
+      if (!(v === v) || v === 0) continue;                    // NaN / no coverage -> transparent
+      let q = ((v - lo) * scale) | 0; q = q < 0 ? 0 : q > 4095 ? 4095 : q;
+      const gv = lut[q];
+      px[j * w + i] = 0xff000000 | (gv << 16) | (gv << 8) | gv;
+    }
+  }
+  g2.putImageData(img, 0, 0);
+  t = { cv: cvs, r0, bytes: 4 * w * h };
+  tiles.set(id, t); tileBytes += t.bytes;
+  for (const [oid, ot] of tiles) { if (tileBytes <= TILE_BYTES) break; tiles.delete(oid); tileBytes -= ot.bytes; }
+  return t;
+}
+
+// Visits overlap (2-4 layers). A lower coadd's chunk is fetched only if, somewhere in view, every coadd above it is
+// known to have no data (gap, edge) there; while an upper chunk it depends on is still loading, the decision waits.
+// Coverage is tested on a grid of points (4 coadd px apart, at most 20,000 per chunk, edges included) over the
+// chunk's part of the view, so masked specks of a few pixels are filled from the layer below too.
+const failed = new Set();
+function coverage(c, k, above) {               // "gap" | "covered" | "unknown"
+  const ce = c.chunk_elems, nx = c.nx;
+  const r0 = Math.max(0, Math.floor(k * ce / nx)), r1 = Math.min(c.ny - 1, Math.floor(((k + 1) * ce - 1) / nx));
+  const px = [[0, 0], [W, 0], [W, H], [0, H]].map(([sx, sy]) => s2pix(c, sx, sy));
+  const x0 = Math.max(0, Math.min(...px.map(p => p[0]))), x1 = Math.min(nx - 1, Math.max(...px.map(p => p[0])));
+  const y0 = Math.max(r0, Math.min(...px.map(p => p[1]))), y1 = Math.min(r1, Math.max(...px.map(p => p[1])));
+  if (x0 > x1 || y0 > y1) return "covered";
+  const step = Math.max(4, Math.sqrt((x1 - x0 + 1) * (y1 - y0 + 1) / 20000));
+  const ny_ = Math.ceil((y1 - y0) / step) + 1, nx_ = Math.ceil((x1 - x0) / step) + 1;    // grid includes the edges
+  let unknown = false;
+  for (let iy = 0; iy < ny_; iy++) for (let ix = 0; ix < nx_; ix++) {
+    const y = ny_ > 1 ? y0 + (y1 - y0) * iy / (ny_ - 1) : y0, x = nx_ > 1 ? x0 + (x1 - x0) * ix / (nx_ - 1) : x0;
+    const [u, v] = pix2plane(c, x, y), [sx, sy] = p2s(u, v);
+    if (sx < 0 || sy < 0 || sx > W || sy > H) continue;           // outside the (rotated) view
+    let state = "gap";
+    for (const a of above) {
+      if (u < a.bb[0] || u > a.bb[1] || v < a.bb[2] || v > a.bb[3]) continue;
+      const [fx, fy] = plane2pix(a, u, v), ax = Math.round(fx), ay = Math.round(fy);
+      if (ax < 0 || ay < 0 || ax >= a.nx || ay >= a.ny) continue;
+      const e = ay * a.nx + ax, kk = (e / a.chunk_elems) | 0, K = key(a, kk), f = cache.get(K);
+      if (!f) { if (failed.has(K)) continue; state = "unknown"; break; }
+      const val = f[e - kk * a.chunk_elems];
+      if (val === val && val !== 0) { state = "covered"; break; }
+    }
+    if (state === "gap") return "gap";
+    if (state === "unknown") unknown = true;
+  }
+  return unknown ? "unknown" : "covered";
+}
+function wantedChunks() {
+  if (view.z < FULLRES_ZOOM && !$("always").checked) return [];
+  const want = [];
+  for (let order = visC.length - 1; order >= 0; order--) {          // top layer first
+    const c = visC[order], kr = visibleChunks(c);
+    if (!kr) continue;
+    const above = visC.slice(order + 1);
+    const [, ym] = s2pix(c, W / 2, H / 2);
+    for (let k = kr[0]; k <= kr[1]; k++) {
+      if (!cache.has(key(c, k)) && above.length && coverage(c, k, above) !== "gap") continue;
+      const rowMid = (k + 0.5) * c.chunk_elems / c.nx;
+      want.push([c, k, Math.abs(rowMid - ym) - 3000 * order / visC.length]);   // near the centre first, top layers first
+    }
+  }
+  return want.sort((p, q) => p[2] - q[2]).map(w => [w[0], w[1]]);
+}
+function schedule() {
+  updateView(); if (M && view.z > 1e-8) { updateHash(); updateVisitList(); }
+  if (M.regions && view.z >= REGION_ZOOM)            // region files that the view reaches
+    for (const R of M.regions)
+      if (!regionState.has(R.name) && R.bbox[1] >= VB[0] && R.bbox[0] <= VB[1] && R.bbox[3] >= VB[2] && R.bbox[2] <= VB[3])
+        loadRegion(R);
+  if (view.z >= PREVIEW_ZOOM) {                       // previews of coadds in view, nearest the centre first
+    const want = visC.filter(c => c.preview && !c.img)
+      .sort((p, q) => Math.hypot((p.bb[0] + p.bb[1]) / 2 - view.cu, (p.bb[2] + p.bb[3]) / 2 - view.cv) -
+                      Math.hypot((q.bb[0] + q.bb[1]) / 2 - view.cu, (q.bb[2] + q.bb[3]) / 2 - view.cv));
+    for (const c of want) { if (previewsLoading >= PREVIEW_INFLIGHT) break; loadPreview(c); }
+  }
+  const w = wantedChunks();
+  for (const [c, k] of w) { const K = key(c, k); if (cache.has(K)) { const f = cache.get(K); cache.delete(K); cache.set(K, f); } }
+  queue = w.filter(([c, k]) => !cache.has(key(c, k)) && !pending.has(key(c, k)));
+  pump(); updateNet();
+}
+
+// ---------- drawing ----------
+let drawQueued = false;
+function requestDraw() { if (!drawQueued) { drawQueued = true; requestAnimationFrame(draw); } }
+function draw() {
+  drawQueued = false;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = "#0b0d10"; ctx.fillRect(0, 0, W, H);
+  const z = view.z;
+  updateView();
+  // layer 0: overview mosaic. Overview pixel (X, Y) -> plane (umax - X sc, vmax - Y sc)
+  const O = M.overview;
+  if (O) {
+    ctx.imageSmoothingEnabled = true;
+    const put = (img, sc, dx, dy) => {
+      ctx.setTransform(-P * z * sc, 0, 0, z * sc, W / 2 + P * z * (O.umax - dx * O.sc - view.cu), H / 2 - z * (O.vmax - dy * O.sc - view.cv));
+      ctx.drawImage(img, 0, 0);
+    };
+    if (!O.img) { O.img = new Image(); O.img.onload = requestDraw; O.img.src = O.low; }
+    if (O.img.complete && O.img.naturalWidth) put(O.img, O.sc * O.low_scale, 0, 0);
+    if (z * O.sc * O.low_scale > 1.2) {               // the low-res copy is blurring: add the full-size tiles in view
+      for (let j = 0; j < O.nty; j++) for (let i = 0; i < O.ntx; i++) {
+        const u1 = O.umax - i * O.tile * O.sc, u0 = u1 - O.tile * O.sc, v1 = O.vmax - j * O.tile * O.sc, v0 = v1 - O.tile * O.sc;
+        if (u1 < VB[0] || u0 > VB[1] || v1 < VB[2] || v0 > VB[3]) continue;
+        const id = `${i}_${j}`;
+        let t = ovTiles.get(id);
+        if (!t) { t = new Image(); t.onload = requestDraw; t.src = O.tiles.replace("{i}", i).replace("{j}", j); ovTiles.set(id, t); }
+        if (t.complete && t.naturalWidth) put(t, O.sc, i * O.tile, j * O.tile);
+      }
+    }
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+  }
+  // layer 1: previews. Preview pixel (p, q) -> array (x, y) = (p s, 5000 - q s), s = 5000/1080 (row 0 = north edge)
+  ctx.imageSmoothingEnabled = true;
+  if (z >= PREVIEW_ZOOM || !M.regions) for (const c of visC) {
+    if (!c.img || c.img === "loading") continue;
+    const s = c.nx / c.img.width, [[a0, a1, a2], [b0, b1, b2]] = c.affine;
+    ctx.setTransform(P * z * a0 * s, -z * b0 * s, -P * z * a1 * s, z * b1 * s,
+                     W / 2 + P * z * (a1 * c.ny + a2 - view.cu), H / 2 - z * (b1 * c.ny + b2 - view.cv));
+    ctx.drawImage(c.img, 0, 0);
+  }
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  // layer 2: full-resolution tiles. Tile pixel (i, j) -> array (x, y) = (i ds - 0.5, r0 + j ds - 0.5)
+  if (stats && cache.size && (z >= FULLRES_ZOOM / 4 || $("always").checked)) {
+    const ds = z >= 1 ? 1 : z >= 0.5 ? 2 : z >= 0.25 ? 4 : 8;
+    ctx.imageSmoothingEnabled = ds > 1;                        // crisp pixels when zoomed in
+    for (const c of visC) {
+      const kr = visibleChunks(c);
+      if (!kr) continue;
+      const [[a0, a1, a2], [b0, b1, b2]] = c.affine;
+      for (let k = kr[0]; k <= kr[1]; k++) {
+        if (!cache.has(key(c, k))) continue;
+        const t = getTile(c, k, ds);
+        if (!t) continue;
+        const ox = -0.5, oy = t.r0 - 0.5;
+        ctx.setTransform(P * z * a0 * ds, -z * b0 * ds, P * z * a1 * ds, -z * b1 * ds,
+                         W / 2 + P * z * (a0 * ox + a1 * oy + a2 - view.cu), H / 2 - z * (b0 * ox + b1 * oy + b2 - view.cv));
+        ctx.drawImage(t.cv, 0, 0);
+      }
+    }
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+  }
+  if (M.half_arcmin) {                                // pilot: the patch box
+    const h = M.half_arcmin * 60 / 0.055, [bx0, by0] = p2s(h, h), [bx1, by1] = p2s(-h, -h);
+    ctx.setLineDash([4, 4]); ctx.strokeStyle = "rgba(255,255,255,.35)"; ctx.strokeRect(bx0, by0, bx1 - bx0, by1 - by0); ctx.setLineDash([]);
+  }
+  // compass + scale bar
+  ctx.fillStyle = ctx.strokeStyle = "#d7dbe0"; ctx.lineWidth = 1; ctx.font = "11px -apple-system, sans-serif";
+  const as = z / 0.055, len = [0.5, 1, 2, 5, 10, 30, 60, 120, 300, 600, 1800, 3600, 7200].find(o => o * as > 80) || 7200;
+  ctx.beginPath(); ctx.moveTo(W - 30 - len * as, H - 70); ctx.lineTo(W - 30, H - 70); ctx.stroke();
+  ctx.textAlign = "right"; ctx.fillText(len >= 3600 ? `${len / 3600}°` : len >= 60 ? `${len / 60}′` : `${len}″`, W - 30, H - 76);
+  ctx.beginPath(); ctx.moveTo(W - 40, H - 100); ctx.lineTo(W - 40, H - 130); ctx.moveTo(W - 40, H - 100); ctx.lineTo(W - 70, H - 100); ctx.stroke();
+  ctx.textAlign = "center"; ctx.fillText("N", W - 40, H - 134); ctx.fillText("E", W - 80, H - 96); ctx.textAlign = "left";
+}
+
+// ---------- status ----------
+function updateNet() {
+  const fl = [...pending.values()], l = fl.reduce((s, p) => s + p.loaded, 0), t = fl.reduce((s, p) => s + p.total, 0);
+  const full = view.z >= FULLRES_ZOOM || $("always").checked;
+  const mode = full ? "full resolution" : !M.regions || view.z >= PREVIEW_ZOOM ? "previews · zoom in for full res" : "overview · zoom in";
+  const rl = M.regions ? [...regionState.values()].filter(x => x === "loading").length : 0;
+  $("nettxt").innerHTML = `${mode}${rl ? ` · loading ${rl} region${rl > 1 ? "s" : ""}` : ""}<br>` +
+    `<b>${(bytesTotal / 1e6).toFixed(1)} MB</b> streamed · ${chunksDone} chunks · ` +
+    (fl.length ? `${fl.length + queue.length} to go` : "idle");
+  document.querySelector("#bar i").style.width = t ? `${100 * l / t}%` : "0";
+}
+function showCursor(sx, sy) {
+  const [u, v] = s2p(sx, sy), [ra, dec] = plane2sky(u, v);
+  let info = "";
+  for (let j = visC.length - 1; j >= 0; j--) {              // top-most coadd with a loaded, finite value
+    const c = visC[j];
+    const [fx, fy] = plane2pix(c, u, v), x = Math.round(fx), y = Math.round(fy);
+    if (x < 0 || y < 0 || x >= c.nx || y >= c.ny) continue;
+    const e = y * c.nx + x, k = (e / c.chunk_elems) | 0, f = cache.get(key(c, k));
+    const val = f ? f[e - k * c.chunk_elems] : NaN;
+    if (f && (val !== val || val === 0)) continue;
+    info = ` · ${c.visit} ${c.cell} (${x}, ${y})` + (f ? ` · <b>${val.toPrecision(4)}</b> MJy/sr` : "");
+    break;
+  }
+  $("status").innerHTML = `RA <b>${ra.toFixed(5)}</b> ${sex(ra, true)} · Dec <b>${dec.toFixed(5)}</b> ${sex(dec, false)}` +
+    info + ` · ${(0.055 / view.z).toPrecision(3)}″/screen px`;
+}
+
+// ---------- interaction ----------
+function resize() { W = cv.width = innerWidth; H = cv.height = innerHeight; requestDraw(); schedule(); }
+let drag = null, schedT = 0;
+const later = () => { clearTimeout(schedT); schedT = setTimeout(schedule, 120); };
+cv.addEventListener("pointerdown", e => { drag = [e.clientX, e.clientY]; cv.setPointerCapture(e.pointerId); cv.classList.add("drag"); });
+cv.addEventListener("pointerup", () => { drag = null; cv.classList.remove("drag"); schedule(); });
+cv.addEventListener("pointermove", e => {
+  if (drag) {
+    view.cu -= P * (e.clientX - drag[0]) / view.z; view.cv += (e.clientY - drag[1]) / view.z;
+    drag = [e.clientX, e.clientY]; requestDraw(); later();
+  }
+  showCursor(e.clientX, e.clientY);
+});
+cv.addEventListener("wheel", e => {
+  e.preventDefault();
+  const [u, v] = s2p(e.clientX, e.clientY);
+  view.z = Math.min(16, Math.max(M.overview ? 1e-4 : 0.01, view.z * Math.exp(-e.deltaY * 0.0015)));
+  view.cu = u - P * (e.clientX - W / 2) / view.z; view.cv = v + (e.clientY - H / 2) / view.z;
+  requestDraw(); later(); showCursor(e.clientX, e.clientY);
+}, { passive: false });
+function goTo(ra, dec, z) { [view.cu, view.cv] = sky2plane(ra, dec); if (z) view.z = z; requestDraw(); schedule(); }
+function fitAll() {
+  if (M.overview) {
+    const O = M.overview, w = O.w * O.sc, h = O.h * O.sc;
+    view.cu = O.umax - w / 2; view.cv = O.vmax - h / 2; view.z = 0.95 * Math.min(W / w, H / h);
+  } else {
+    const h = M.half_arcmin * 60 / 0.055;
+    view.cu = 0; view.cv = 0; view.z = 0.95 * Math.min(W, H) / (2 * h);
+  }
+  requestDraw(); schedule();
+}
+$("goto").addEventListener("keydown", e => {
+  if (e.key !== "Enter") return;
+  const v = e.target.value.trim().split(/[\s,]+/).map(Number);
+  if (v.length === 2 && v.every(Number.isFinite)) goTo(v[0], v[1], Math.max(view.z, 1));
+});
+for (const id of ["white", "soft"]) $(id).addEventListener("input", () => { buildLUT(); requestDraw(); });
+$("always").addEventListener("change", schedule);
+$("visit").addEventListener("change", () => { requestDraw(); schedule(); });
+addEventListener("resize", resize);
+
+let hashT = 0;                                                     // keep the current view in the URL (shareable)
+function updateHash() {
+  clearTimeout(hashT);
+  hashT = setTimeout(() => {
+    const [ra, dec] = plane2sky(view.cu, view.cv);
+    history.replaceState(null, "", `#${ra.toFixed(5)},${dec.toFixed(5)},${view.z.toPrecision(3)}`);
+  }, 300);
+}
+
+// ---------- start ----------
+(async () => {
+  M = window.MANIFEST || await (await fetch("manifest.json")).json();
+  if (M.coadds) {                                     // pilot: everything inline, previews at once
+    addCoadds(M.coadds);
+    for (const c of C) if (c.preview) loadPreview(c);
+  }
+  resize();
+  const h = location.hash.slice(1).split(",").map(Number);           // #ra,dec,zoom
+  if (h.length === 3 && h.every(Number.isFinite)) goTo(h[0], h[1], h[2]); else fitAll();
+})();
+</script>
+</body>
+</html>
