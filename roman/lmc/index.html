@@ -139,7 +139,7 @@ window.LMC_LC = { shards: {}, waiting: {},
       (this.waiting[k] = this.waiting[k] || []).push(() => res(this.shards[k]));
       if (!first) return;
       const s = document.createElement("script");
-      s.src = "lc/" + String(k).padStart(3, "0") + ".js";
+      s.src = BASE + "lc/" + String(k).padStart(3, "0") + ".js";
       s.onerror = () => rej(new Error("could not load " + s.src));
       document.head.appendChild(s);
     });
@@ -149,12 +149,33 @@ let IDX, COL, M, T = {}, rows = [], current = null, view = [], sortKey = "snr", 
 const $ = id => document.getElementById(id);
 const css = n => getComputedStyle(document.body).getPropertyValue(n).trim();
 
-function loadIndex() {
-  return new Promise((res, rej) => {
-    if (window.LMC_INDEX) return res();
-    const s = document.createElement("script"); s.src = "index.js";
-    s.onload = res; s.onerror = () => rej(new Error("could not load index.js")); document.head.appendChild(s);
-  });
+// Data folder: next to this page (the built site), or, when this is the template in the repository
+// (scripts/lmc_stare/lc_viewer/viewer.html), the built site in outputs/. ?data=<folder or URL> overrides both.
+let BASE = "";
+function loadScript(src) {
+  return new Promise((res, rej) => { const s = document.createElement("script"); s.src = src;
+    s.onload = res; s.onerror = () => { s.remove(); rej(new Error(src)); }; document.head.appendChild(s); });
+}
+async function loadIndex() {
+  if (window.LMC_INDEX) return;
+  const q = new URLSearchParams(location.search).get("data");
+  const cands = q ? [q.replace(/\/?$/, "/")] : ["", "../../../outputs/lmc_stare/lc_viewer/site/"];
+  for (const b of cands) {
+    try { await loadScript(b + "index.js"); BASE = b; return; } catch (e) { /* try the next folder */ }
+  }
+  throw new Error("could not load index.js");
+}
+function showLoadError() {
+  const local = location.protocol === "file:";
+  $("status").textContent = "data not found";
+  $("info").innerHTML = `<div style="max-width:720px;line-height:1.5">
+    <b>The light-curve data (index.js and lc/) were not found next to this page.</b><br>
+    Open the <i>built</i> site: <code>outputs/lmc_stare/lc_viewer/site/index.html</code>
+    (build it with <code>python scripts/lmc_stare/lmc_lc_viewer_build.py</code>), or the unpacked
+    <code>site.tar.gz</code> folder on your web host.` +
+    (local ? `<br>Opened from disk, it works in Chrome, Firefox and Safari. Some embedded previews block local
+    scripts; then serve the folder: <code>python -m http.server --directory outputs/lmc_stare/lc_viewer/site</code>
+    and open <code>http://localhost:8000</code>.` : "") + `</div>`;
 }
 function field(r, c) { return r[COL[c]]; }
 
@@ -649,7 +670,7 @@ loadIndex().then(() => {
   const hsh = decodeURIComponent(location.hash.slice(1));
   if (hsh) search(hsh);
   else { const i = rows.findIndex(r => field(r, "known") === "OGLE-LMC-RRLYR-11333"); show(i >= 0 ? i : 0); }
-}).catch(e => { $("status").textContent = e.message; });
+}).catch(e => { console.error(e); showLoadError(); });
 </script>
 </body>
 </html>
