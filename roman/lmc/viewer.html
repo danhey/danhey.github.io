@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Roman LMC stare light curves</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-0: #f6f6f4; --surface-1: #ffffff; --border: #dcdcd8;
+  --text-primary: #191919; --text-secondary: #666666; --text-faint: #8a8a8a;
+  --grid: #ececea; --axis: #9a9a9a;
+  --series-1: #257de0; --series-2: #f47230; --ink: #191919; --accent: #257de0;
+  --hl: #fff6d6;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .viz-root {
+    color-scheme: dark;
+    --surface-0: #111111; --surface-1: #191919; --border: #333333;
+    --text-primary: #efefef; --text-secondary: #9c9c9c; --text-faint: #7a7a7a;
+    --grid: #262626; --axis: #6a6a6a;
+    --series-1: #338ced; --series-2: #e76624; --ink: #efefef; --accent: #338ced; --hl: #2e2a1a;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body.viz-root { background: var(--surface-0); color: var(--text-primary);
+  font: 14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+header { padding: 10px 16px; border-bottom: 1px solid var(--border); background: var(--surface-1);
+  display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+header h1 { font-size: 15px; margin: 0 12px 0 0; font-weight: 600; }
+header .sub { color: var(--text-secondary); font-size: 12px; }
+input, select, button { font: inherit; font-size: 13px; color: var(--text-primary); background: var(--surface-1);
+  border: 1px solid var(--border); border-radius: 6px; padding: 4px 8px; }
+button { cursor: pointer; }
+button:hover { border-color: var(--accent); }
+#q { width: 330px; }
+#layout { display: grid; grid-template-columns: 340px 1fr; height: calc(100% - 52px); }
+#side { border-right: 1px solid var(--border); background: var(--surface-1); display: flex; flex-direction: column;
+  min-height: 0; }
+#filters { padding: 10px 12px; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; border-bottom: 1px solid var(--border); }
+#filters label { font-size: 11px; color: var(--text-secondary); display: flex; flex-direction: column; gap: 2px; }
+#count { padding: 6px 12px; font-size: 12px; color: var(--text-secondary); }
+#list { overflow-y: auto; flex: 1; min-height: 0; }
+#list table { width: 100%; border-collapse: collapse; font-size: 12px; }
+#list th { position: sticky; top: 0; background: var(--surface-1); text-align: left; font-weight: 500;
+  color: var(--text-secondary); padding: 4px 6px; border-bottom: 1px solid var(--border); cursor: pointer; }
+#list td { padding: 3px 6px; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+#list tr.row { cursor: pointer; }
+#list tr.row:hover td { background: var(--grid); }
+#list tr.sel td { background: var(--hl); }
+#main { overflow-y: auto; padding: 14px 18px 30px; min-width: 0; }
+#info { display: flex; gap: 22px; flex-wrap: wrap; align-items: baseline; margin-bottom: 8px; }
+#info .name { font-size: 18px; font-weight: 600; }
+#info .kv { font-size: 12px; color: var(--text-secondary); }
+#info .kv b { color: var(--text-primary); font-weight: 500; }
+#controls { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; margin: 6px 0 10px; font-size: 13px; }
+#controls label { display: flex; align-items: center; gap: 5px; color: var(--text-secondary); }
+#period { width: 120px; }
+.card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 6px 6px 2px;
+  margin-bottom: 12px; position: relative; }
+canvas { display: block; width: 100%; }
+.legend { position: absolute; right: 14px; top: 8px; font-size: 12px; color: var(--text-secondary); display: flex; gap: 12px; }
+.legend i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; vertical-align: -1px; }
+#tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border);
+  border-radius: 6px; padding: 4px 8px; font-size: 12px; display: none; z-index: 10; box-shadow: 0 2px 8px rgba(0,0,0,.15); }
+#msg { color: var(--text-secondary); font-size: 13px; margin: 4px 0; min-height: 18px; }
+.muted { color: var(--text-faint); }
+a { color: var(--accent); }
+footer { font-size: 11px; color: var(--text-faint); margin-top: 6px; line-height: 1.5; }
+@media (max-width: 800px) { #layout { grid-template-columns: 1fr; height: auto; } #side { max-height: 45vh; } #q { width: 100%; } }
+</style>
+</head>
+<body class="viz-root">
+<header>
+  <h1>Roman WFI · LMC stare · F146 light curves</h1>
+  <form id="qform" style="display:flex;gap:6px;flex-wrap:wrap">
+    <input id="q" placeholder="OGLE name, J-name, row #, or RA Dec (deg or hh:mm:ss dd:mm:ss)" autocomplete="off">
+    <button type="submit">Show</button>
+    <button type="button" id="rand" title="random star from the list">Random</button>
+  </form>
+  <span class="sub" id="status">loading index…</span>
+</header>
+<div id="layout">
+  <aside id="side">
+    <div id="filters">
+      <label>Class<select id="fclass"><option value="">all</option></select></label>
+      <label>Status<select id="fnew"><option value="">all</option><option value="new">new</option>
+        <option value="newsec">new, secure</option><option value="known">known (OGLE/VSX)</option></select></label>
+      <label>F146 min<input id="fmin" type="number" step="0.5" placeholder="16"></label>
+      <label>F146 max<input id="fmax" type="number" step="0.5" placeholder="24"></label>
+      <label>Period min (d)<input id="pmin" type="number" step="any" placeholder=""></label>
+      <label>Period max (d)<input id="pmax" type="number" step="any" placeholder=""></label>
+    </div>
+    <div id="count"></div>
+    <div id="list"></div>
+  </aside>
+  <main id="main">
+    <div id="info"><span class="muted">Pick a star from the list or search above.</span></div>
+    <div id="controls">
+      <label>Flux <select id="flux"><option value="auto">quieter of the two</option><option value="psf">PSF fit</option>
+        <option value="aper">0.4" aperture</option></select></label>
+      <label title="points more than 5x the point-to-point noise from the running median of their 9 neighbours"><input type="checkbox" id="clip" checked> clip 5σ outliers</label>
+      <label title="shift block 1 by the zero-point offset from a joint 4-harmonic fit at the fold period"><input type="checkbox" id="align" checked> align blocks</label>
+      <label>Bin <select id="bin"><option value="0">none</option><option value="5">5 min</option>
+        <option value="15">15 min</option><option value="30">30 min</option></select></label>
+      <label>Period (d) <input id="period" type="number" step="any"></label>
+      <button type="button" id="pbest" title="fold at the highest periodogram peak">peak</button><button type="button" id="p2">×2</button><button type="button" id="ph">÷2</button>
+      <label>Periodogram <select id="harm" title="harmonics fitted at each frequency"><option value="1">1 harmonic</option>
+        <option value="2">2 harmonics</option><option value="4" selected>4 harmonics</option><option value="6">6 harmonics (slow)</option></select> to <select id="fmaxp"><option>25</option><option selected>50</option><option>100</option>
+        <option>200</option><option>360</option></select> c/d</label>
+      <button type="button" id="csv">Download CSV</button>
+      <button type="button" id="link">Copy link</button>
+    </div>
+    <div id="msg"></div>
+    <div class="card"><canvas id="cTime" height="260"></canvas>
+      <div class="legend"><span><i style="background:var(--series-2)"></i>block 1</span><span><i style="background:var(--series-1)"></i>block 2</span></div></div>
+    <div class="card"><canvas id="cFold" height="260"></canvas>
+      <div class="legend"><span><i style="background:var(--series-2)"></i>block 1</span><span><i style="background:var(--series-1)"></i>block 2</span><span><i style="background:var(--ink)"></i>binned</span></div></div>
+    <div class="card"><canvas id="cLS" height="220"></canvas><div id="peaks" style="font-size:12px;color:var(--text-secondary);padding:2px 8px 6px"></div></div>
+    <footer id="foot"></footer>
+  </main>
+</div>
+<div id="tip"></div>
+<script>
+"use strict";
+// ---------------------------------------------------------------- data access
+window.LMC_LC = { shards: {}, waiting: {},
+  add(k, b64) {
+    const bin = atob(b64), buf = new ArrayBuffer(bin.length), u8 = new Uint8Array(buf);
+    for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    this.shards[k] = new Int16Array(buf);
+    (this.waiting[k] || []).forEach(f => f()); delete this.waiting[k];
+  },
+  load(k) {
+    if (this.shards[k]) return Promise.resolve(this.shards[k]);
+    return new Promise((res, rej) => {
+      const first = !this.waiting[k];
+      (this.waiting[k] = this.waiting[k] || []).push(() => res(this.shards[k]));
+      if (!first) return;
+      const s = document.createElement("script");
+      s.src = "lc/" + String(k).padStart(3, "0") + ".js";
+      s.onerror = () => rej(new Error("could not load " + s.src));
+      document.head.appendChild(s);
+    });
+  } };
+
+let IDX, COL, M, T = {}, rows = [], current = null, view = [], sortKey = "snr", sortDir = -1;
+const $ = id => document.getElementById(id);
+const css = n => getComputedStyle(document.body).getPropertyValue(n).trim();
+
+function loadIndex() {
+  return new Promise((res, rej) => {
+    if (window.LMC_INDEX) return res();
+    const s = document.createElement("script"); s.src = "index.js";
+    s.onload = res; s.onerror = () => rej(new Error("could not load index.js")); document.head.appendChild(s);
+  });
+}
+function field(r, c) { return r[COL[c]]; }
+
+// ---------------------------------------------------------------- formatting
+function sexa(v, hours) {
+  let x = hours ? v / 15 : Math.abs(v); const s = (!hours && v < 0) ? "-" : (hours ? "" : "+");
+  const a = Math.floor(x), b = Math.floor((x - a) * 60), c = ((x - a) * 60 - b) * 60;
+  return s + String(a).padStart(2, "0") + ":" + String(b).padStart(2, "0") + ":" + c.toFixed(hours ? 2 : 1).padStart(hours ? 5 : 4, "0");
+}
+function fmtP(p) { return p == null ? "–" : (p < 1 ? p.toFixed(5) : p.toPrecision(6)); }
+function fmtProw(r) { const f = field(r, "P_flag"); return f === "edge" ? "> 1.6?" : fmtP(field(r, "P_best")) + (f ? "?" : ""); }
+const CLASSNAME = { EB: "detached/single-eclipse binary", EW: "contact binary", DSCT: "δ Sct", RRab: "RRab",
+  RRc: "RRc", slow: "slow (> block length)", unclassified: "unclassified" };
+
+// ---------------------------------------------------------------- list & filters
+function applyFilters() {
+  const fc = $("fclass").value, fn = $("fnew").value;
+  const f0 = parseFloat($("fmin").value), f1 = parseFloat($("fmax").value);
+  const p0 = parseFloat($("pmin").value), p1 = parseFloat($("pmax").value);
+  view = [];
+  for (let i = 0; i < rows.length; i++) {
+    const r = rows[i];
+    if (fc && field(r, "class") !== fc) continue;
+    if (fn === "new" && !field(r, "new")) continue;
+    if (fn === "newsec" && !(field(r, "new") && field(r, "secure"))) continue;
+    if (fn === "known" && field(r, "new")) continue;
+    const F = field(r, "F146");
+    if (!isNaN(f0) && !(F >= f0)) continue;
+    if (!isNaN(f1) && !(F <= f1)) continue;
+    const P = field(r, "P_best");
+    if (!isNaN(p0) && !(P >= p0)) continue;
+    if (!isNaN(p1) && !(P <= p1)) continue;
+    view.push(i);
+  }
+  const k = sortKey;
+  view.sort((a, b) => {
+    const x = field(rows[a], k), y = field(rows[b], k);
+    if (x == null) return 1; if (y == null) return -1;
+    return (x < y ? -1 : x > y ? 1 : 0) * sortDir;
+  });
+  renderList();
+}
+function renderList() {
+  const N = 500, show = view.slice(0, N);
+  $("count").textContent = view.length.toLocaleString() + " stars" + (view.length > N ? ` (first ${N} shown)` : "");
+  const hdr = [["name", "Name"], ["class", "Class"], ["F146", "F146"], ["P_best", "P (d)"], ["snr", "S/N"]];
+  let h = "<table><tr>" + hdr.map(([k, t]) => `<th data-k="${k}">${t}${sortKey === k ? (sortDir > 0 ? " ▲" : " ▼") : ""}</th>`).join("") + "</tr>";
+  for (const i of show) {
+    const r = rows[i];
+    const nm = field(r, "known") || field(r, "name");
+    h += `<tr class="row${i === current ? " sel" : ""}" data-i="${i}"><td title="${field(r, "name")}">${nm}</td><td>${field(r, "class")}</td>` +
+      `<td>${field(r, "F146") ?? "–"}</td><td>${fmtProw(r)}</td><td>${field(r, "snr") ?? "–"}</td></tr>`;
+  }
+  $("list").innerHTML = h + "</table>";
+}
+$("list").addEventListener("click", e => {
+  const th = e.target.closest("th");
+  if (th) { const k = th.dataset.k; sortDir = (sortKey === k) ? -sortDir : (k === "snr" ? -1 : 1); sortKey = k; applyFilters(); return; }
+  const tr = e.target.closest("tr.row"); if (tr) show(+tr.dataset.i);
+});
+["fclass", "fnew", "fmin", "fmax", "pmin", "pmax"].forEach(id => $(id).addEventListener("input", applyFilters));
+
+// ---------------------------------------------------------------- search
+function parseCoord(s) {
+  const t = s.trim().replace(/,/g, " ").split(/\s+/);
+  if (t.length === 2 && t.every(v => /^[+-]?\d+(\.\d*)?$/.test(v))) return [parseFloat(t[0]), parseFloat(t[1])];
+  const m = s.trim().match(/^(\d{1,2})[:h ](\d{1,2})[:m ](\d{1,2}(?:\.\d*)?)s?\s*,?\s*([+-]?)(\d{1,2})[:d° ](\d{1,2})[:' ](\d{1,2}(?:\.\d*)?)"?$/);
+  if (m) {
+    const ra = 15 * (+m[1] + m[2] / 60 + m[3] / 3600);
+    const dec = (m[4] === "-" ? -1 : 1) * (+m[5] + m[6] / 60 + m[7] / 3600);
+    return [ra, dec];
+  }
+  return null;
+}
+function search(s) {
+  s = s.trim(); if (!s) return;
+  const up = s.toUpperCase();
+  let i = rows.findIndex(r => (field(r, "known") || "").toUpperCase() === up);
+  if (i < 0) i = rows.findIndex(r => field(r, "name").toUpperCase() === up || field(r, "name").toUpperCase().startsWith(up) && up.length > 8);
+  if (i < 0 && /^#?\d+$/.test(s) && +s.replace("#", "") < rows.length) i = +s.replace("#", "");
+  if (i >= 0) return show(i);
+  const c = parseCoord(s);
+  if (c) {
+    const cd = Math.cos(c[1] * Math.PI / 180); let best = -1, bd = 1e9;
+    rows.forEach((r, j) => { const d = Math.hypot((field(r, "ra") - c[0]) * cd, field(r, "dec") - c[1]) * 3600; if (d < bd) { bd = d; best = j; } });
+    if (best >= 0 && bd < 600) {
+      show(best, bd > 1 ? `Nearest catalogued variable is ${bd.toFixed(1)}" from the position given.` : "");
+      return;
+    }
+    $("msg").textContent = "No catalogued variable within 10' of that position (the stare covers RA 79.4–81.2, Dec −70.0 to −69.1).";
+    return;
+  }
+  $("msg").textContent = `No match for “${s}”. Try an OGLE name (e.g. OGLE-LMC-RRLYR-11333), a J-name, a row number or RA Dec.`;
+}
+$("qform").addEventListener("submit", e => { e.preventDefault(); search($("q").value); });
+$("rand").addEventListener("click", () => { const v = view.length ? view : rows.map((_, i) => i); show(v[Math.floor(Math.random() * v.length)]); });
+
+// ---------------------------------------------------------------- light curve of one star
+async function getLC(i) {
+  const L = 2 * T["2"].length + 2 * T["1"].length, k = Math.floor(i / M.shard), s = i % M.shard;
+  const sh = await LMC_LC.load(k), rec = sh.subarray(s * L, (s + 1) * L);
+  const r = rows[i], out = {};
+  let o = 0;
+  for (const b of ["2", "1"]) for (const fl of ["psf", "aper"]) {
+    const n = T[b].length, m0 = field(r, `med_b${b}_${fl}`), v = new Float64Array(n);
+    for (let j = 0; j < n; j++) { const q = rec[o + j]; v[j] = (q === M.bad || m0 == null) ? NaN : m0 + q * M.unit_mag; }
+    out[`b${b}_${fl}`] = v; o += n;
+  }
+  return out;
+}
+function median(a) { const b = a.filter(Number.isFinite).sort((x, y) => x - y); if (!b.length) return NaN;
+  const h = b.length >> 1; return b.length % 2 ? b[h] : 0.5 * (b[h - 1] + b[h]); }
+function p2p(a) { const d = []; for (let j = 1; j < a.length; j++) if (Number.isFinite(a[j]) && Number.isFinite(a[j - 1])) d.push(a[j] - a[j - 1]);
+  const md = median(d); return 1.4826 * median(d.map(x => Math.abs(x - md))) / Math.SQRT2; }
+
+let LC = null, DATA = null, LSres = null;
+function prepare() {
+  if (!LC) return;
+  const r = rows[current], mode = $("flux").value, clip = $("clip").checked, binMin = +$("bin").value;
+  DATA = {};
+  for (const b of ["2", "1"]) {
+    const fl = mode === "auto" ? field(r, `quiet_b${b}`) : mode;
+    let y = LC[`b${b}_${fl}`], t = T[b];
+    if (!y || !field(r, `b${b}`) || y.filter(Number.isFinite).length < 10) { DATA[b] = null; continue; }
+    y = Float64Array.from(y);
+    const md = median(y), s = p2p(y);
+    let nclip = 0;
+    if (clip && s > 0) {
+      // outliers relative to a running median of the 9 neighbouring exposures (keeps real variability)
+      const fin = []; for (let j = 0; j < y.length; j++) if (Number.isFinite(y[j])) fin.push(j);
+      const bad = [];
+      for (let q = 0; q < fin.length; q++) {
+        const w = []; for (let u = Math.max(0, q - 4); u <= Math.min(fin.length - 1, q + 4); u++) w.push(y[fin[u]]);
+        if (Math.abs(y[fin[q]] - median(w)) > 5 * s) bad.push(fin[q]);
+      }
+      bad.forEach(j => { y[j] = NaN; nclip++; });
+    }
+    let tt = [], yy = [];
+    for (let j = 0; j < y.length; j++) if (Number.isFinite(y[j])) { tt.push(t[j]); yy.push(y[j]); }
+    const raw = { t: tt, y: yy };
+    let shown = raw;
+    if (binMin > 0) {
+      const w = binMin / 1440, bt = [], by = []; let j = 0;
+      while (j < tt.length) { const t0 = Math.floor((tt[j] - t[0]) / w); let k = j, s1 = 0, s2 = 0;
+        while (k < tt.length && Math.floor((tt[k] - t[0]) / w) === t0) { s1 += tt[k]; s2 += yy[k]; k++; }
+        bt.push(s1 / (k - j)); by.push(s2 / (k - j)); j = k; }
+      shown = { t: bt, y: by };
+    }
+    DATA[b] = { raw, shown, flux: fl, med: md, noise: s, nclip, t0: t[0] };
+  }
+}
+
+// ---------------------------------------------------------------- periodogram
+// Multi-harmonic least squares at each frequency: K harmonics of f plus a separate mean per block (the blocks have
+// independent zero points). Power = fraction of the variance (about the block means) explained. K = 1 is the
+// floating-mean Lomb-Scargle; K = 2-3 handle sawtooth/eclipse shapes, where one sinusoid can pick the wrong alias.
+function solveSym(A, b, p) {      // Cholesky solve of a p x p SPD system (row-major); returns null if singular
+  const L = new Float64Array(p * p);
+  for (let i = 0; i < p; i++) for (let j = 0; j <= i; j++) {
+    let s = A[i * p + j]; for (let k = 0; k < j; k++) s -= L[i * p + k] * L[j * p + k];
+    if (i === j) { if (s <= 1e-12 * Math.abs(A[i * p + i]) || s <= 0) return null; L[i * p + i] = Math.sqrt(s); }
+    else L[i * p + j] = s / L[j * p + j];
+  }
+  const y = new Float64Array(p), x = new Float64Array(p);
+  for (let i = 0; i < p; i++) { let s = b[i]; for (let k = 0; k < i; k++) s -= L[i * p + k] * y[k]; y[i] = s / L[i * p + i]; }
+  for (let i = p - 1; i >= 0; i--) { let s = y[i]; for (let k = i + 1; k < p; k++) s -= L[k * p + i] * x[k]; x[i] = s / L[i * p + i]; }
+  return x;
+}
+function periodogram() {
+  const blk = [];
+  for (const b of ["2", "1"]) { const d = DATA[b]; if (!d || d.raw.t.length < 10) continue;
+    const m = d.raw.y.reduce((s, v) => s + v, 0) / d.raw.y.length; blk.push({ t: d.raw.t, y: d.raw.y.map(v => v - m) }); }
+  if (!blk.length) return null;
+  const t = [], y = [], id = [];
+  blk.forEach((B, k) => B.t.forEach((v, j) => { t.push(v); y.push(B.y[j]); id.push(k); }));
+  const n = t.length, nb = blk.length, K = +$("harm").value, p = 2 * K + nb;
+  const tmin = Math.min(...t), T0 = Math.max(...t) - tmin, fmax = +$("fmaxp").value;
+  // start at half a cycle over the longest block: below that, a sinusoid and the per-block means are degenerate
+  const fl = 1 / Math.max(...blk.map(B => B.t[B.t.length - 1] - B.t[0]));
+  const df = 1 / (5 * T0), f0 = 0.5 * fl, nf = Math.min(Math.ceil((fmax - f0) / df), 400000);
+  const pw = new Float32Array(nf), fr = new Float32Array(nf), amp1 = new Float32Array(nf);
+  let yy0 = 0; for (let j = 0; j < n; j++) yy0 += y[j] * y[j];
+  const c = new Float64Array(n), s = new Float64Array(n), cd = new Float64Array(n), sd = new Float64Array(n);
+  for (let j = 0; j < n; j++) { const a = 2 * Math.PI * f0 * (t[j] - tmin), b = 2 * Math.PI * df * (t[j] - tmin);
+    c[j] = Math.cos(a); s[j] = Math.sin(a); cd[j] = Math.cos(b); sd[j] = Math.sin(b); }
+  const A = new Float64Array(p * p), bv = new Float64Array(p), row = new Float64Array(p);
+  for (let k = 0; k < nf; k++) {
+    A.fill(0); bv.fill(0);
+    for (let j = 0; j < n; j++) {
+      row.fill(0); row[id[j]] = 1;
+      let ck = c[j], sk = s[j];
+      for (let h = 0; h < K; h++) { row[nb + 2 * h] = ck; row[nb + 2 * h + 1] = sk;
+        const cn = ck * c[j] - sk * s[j]; sk = sk * c[j] + ck * s[j]; ck = cn; }
+      for (let u = 0; u < p; u++) { const ru = row[u]; if (ru === 0) continue; bv[u] += ru * y[j];
+        for (let v = 0; v <= u; v++) A[u * p + v] += ru * row[v]; }
+      const cn = c[j] * cd[j] - s[j] * sd[j]; s[j] = s[j] * cd[j] + c[j] * sd[j]; c[j] = cn;
+    }
+    for (let u = 0; u < p; u++) for (let v = u + 1; v < p; v++) A[u * p + v] = A[v * p + u];
+    const x = solveSym(A, bv, p); fr[k] = f0 + k * df;
+    if (!x) { pw[k] = 0; continue; }
+    let fit = 0; for (let u = 0; u < p; u++) fit += x[u] * bv[u];      // explained sum of squares (incl. block means ~0)
+    pw[k] = Math.max(0, fit / yy0); amp1[k] = 1000 * Math.hypot(x[nb], x[nb + 1]);
+  }
+  // the two-block window has fringes 1/T0 wide, narrower than the grid can follow: refine the 25 highest local
+  // maxima on a grid 20x finer (+-1 coarse step) and keep the best
+  function at(fq) {
+    A.fill(0); bv.fill(0);
+    for (let j = 0; j < n; j++) {
+      row.fill(0); row[id[j]] = 1; const ph = 2 * Math.PI * fq * (t[j] - tmin), c1 = Math.cos(ph), s1 = Math.sin(ph);
+      let ck = c1, sk = s1;
+      for (let h = 0; h < K; h++) { row[nb + 2 * h] = ck; row[nb + 2 * h + 1] = sk; const cn = ck * c1 - sk * s1; sk = sk * c1 + ck * s1; ck = cn; }
+      for (let u = 0; u < p; u++) { const ru = row[u]; if (ru === 0) continue; bv[u] += ru * y[j]; for (let v = 0; v <= u; v++) A[u * p + v] += ru * row[v]; }
+    }
+    for (let u = 0; u < p; u++) for (let v = u + 1; v < p; v++) A[u * p + v] = A[v * p + u];
+    const x = solveSym(A, bv, p); if (!x) return [0, 0];
+    let fit = 0; for (let u = 0; u < p; u++) fit += x[u] * bv[u];
+    return [Math.max(0, fit / yy0), 1000 * Math.hypot(x[nb], x[nb + 1])];
+  }
+  const peaks = [];
+  for (let k = 1; k < nf - 1; k++) if (fr[k] >= fl && pw[k] >= pw[k - 1] && pw[k] >= pw[k + 1]) peaks.push(k);
+  peaks.sort((u, v) => pw[v] - pw[u]);
+  const ref = [];
+  for (const k of peaks.slice(0, 25)) { let fb = fr[k], pb = -1, ab = 0;
+    for (let q = -20; q <= 20; q++) { const fq = fr[k] + q * df / 20, [pp, aa] = at(fq); if (pp > pb) { pb = pp; fb = fq; ab = aa; } }
+    if (!ref.some(e => Math.abs(e.f - fb) < df / 4)) ref.push({ f: fb, p: pb, a: ab }); }
+  ref.sort((u, v) => v.p - u.p);
+  const top = ref[0] || { f: NaN, p: NaN, a: NaN };
+  return { f: fr, a: pw, amp1, fbest: top.f, pbest: top.p, abest: top.a, top: ref.slice(0, 3), n, flow: fl, K, at, df, yy0 };
+}
+
+// ---------------------------------------------------------------- block zero-point offset at a period
+// Blocks have independent ensemble zero points. Fit both blocks with K = 4 harmonics of 1/P plus a mean per block; the
+// difference of the means is the offset (valid even when block 1 covers only part of the cycle).
+let OFF = { "1": 0, "2": 0 };
+function blockOffsets() {
+  OFF = { "1": 0, "2": 0 };
+  const P = parseFloat($("period").value);
+  if (!$("align").checked || !(P > 0) || !DATA || !DATA["1"] || !DATA["2"]) return;
+  const K = 4, p = 2 + 2 * K, A = new Float64Array(p * p), bv = new Float64Array(p), row = new Float64Array(p);
+  ["1", "2"].forEach((b, q) => DATA[b].raw.t.forEach((t, j) => {
+    row.fill(0); row[q] = 1; const ph = 2 * Math.PI * t / P;
+    for (let h = 1; h <= K; h++) { row[2 * h] = Math.cos(h * ph); row[2 * h + 1] = Math.sin(h * ph); }
+    const yv = DATA[b].raw.y[j];
+    for (let u = 0; u < p; u++) { bv[u] += row[u] * yv; for (let v = 0; v <= u; v++) A[u * p + v] += row[u] * row[v]; }
+  }));
+  for (let u = 0; u < p; u++) for (let v = u + 1; v < p; v++) A[u * p + v] = A[v * p + u];
+  const x = solveSym(A, bv, p);
+  if (x && Math.abs(x[1] - x[0]) < 1) OFF["1"] = x[1] - x[0];
+}
+
+// ---------------------------------------------------------------- plotting
+function nice(lo, hi, n) {
+  const span = hi - lo, raw = span / n, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const st = [1, 2, 2.5, 5, 10].map(v => v * mag).find(v => span / v <= n) || 10 * mag;
+  const out = []; for (let v = Math.ceil(lo / st) * st; v <= hi + 1e-9 * st; v += st) out.push(+v.toFixed(10));
+  return { ticks: out, step: st };
+}
+function setupCanvas(cv) {
+  if (!cv.dataset.h) cv.dataset.h = cv.getAttribute("height");      // CSS height, fixed; the bitmap is scaled by dpr
+  const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = +cv.dataset.h;
+  cv.style.height = h + "px"; cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+  const ctx = cv.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); return { ctx, w, h };
+}
+const HOVER = {};
+function drawPanel(ctx, P) {
+  const { x, y, w, h, xl, yl } = P;
+  const X = v => x + (v - xl[0]) / (xl[1] - xl[0]) * w, Y = v => y + h - (v - yl[0]) / (yl[1] - yl[0]) * h;   // yl = [bottom, top]
+  P.X = X; P.Y = Y;
+  ctx.save();
+  ctx.strokeStyle = css("--grid"); ctx.lineWidth = 1; ctx.fillStyle = css("--text-secondary"); ctx.font = "11px sans-serif";
+  const xt = nice(Math.min(...xl), Math.max(...xl), Math.max(2, Math.floor(w / 80)));
+  ctx.textAlign = "center"; ctx.textBaseline = "top";
+  for (const v of xt.ticks) { const px = X(v); if (px < x - 0.5 || px > x + w + 0.5) continue;
+    ctx.beginPath(); ctx.moveTo(px, y); ctx.lineTo(px, y + h); ctx.stroke(); ctx.fillText(P.xfmt ? P.xfmt(v) : String(v), px, y + h + 4); }
+  if (P.yticks !== false) {
+    const yt = nice(Math.min(...yl), Math.max(...yl), Math.max(2, Math.floor(h / 40)));
+    ctx.textAlign = "right"; ctx.textBaseline = "middle";
+    for (const v of yt.ticks) { const py = Y(v); if (py < y - 0.5 || py > y + h + 0.5) continue;
+      ctx.beginPath(); ctx.moveTo(x, py); ctx.lineTo(x + w, py); ctx.stroke();
+      if (P.ylabels !== false) ctx.fillText(yt.step < 0.01 ? v.toFixed(3) : yt.step < 0.1 ? v.toFixed(2) : String(+v.toFixed(2)), x - 5, py); }
+  }
+  ctx.strokeStyle = css("--axis"); ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+  ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+  for (const L of P.lines || []) {
+    ctx.strokeStyle = L.color; ctx.lineWidth = L.width || 2; ctx.beginPath(); let pen = false;
+    for (let j = 0; j < L.x.length; j++) { const v = L.y[j]; if (!Number.isFinite(v)) { pen = false; continue; }
+      const px = X(L.x[j]), py = Y(v); pen ? ctx.lineTo(px, py) : ctx.moveTo(px, py); pen = true; }
+    ctx.stroke();
+  }
+  for (const S of P.series || []) {
+    ctx.fillStyle = S.color; ctx.globalAlpha = S.alpha ?? 0.8; const r = S.r ?? 2;
+    for (let j = 0; j < S.x.length; j++) { ctx.beginPath(); ctx.arc(X(S.x[j]), Y(S.y[j]), r, 0, 2 * Math.PI); ctx.fill(); }
+    ctx.globalAlpha = 1;
+  }
+  for (const V of P.vlines || []) { ctx.strokeStyle = V.color; ctx.setLineDash([4, 3]); ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(X(V.x), y); ctx.lineTo(X(V.x), y + h); ctx.stroke(); ctx.setLineDash([]); }
+  ctx.restore();
+  ctx.fillStyle = css("--text-faint"); ctx.font = "11px sans-serif"; ctx.textAlign = "left"; ctx.textBaseline = "top";
+  if (P.note) ctx.fillText(P.note, x + 6, y + 5);
+  ctx.fillStyle = css("--text-secondary"); ctx.textAlign = "center";
+  if (P.xlabel) ctx.fillText(P.xlabel, x + w / 2, y + h + 20);
+  if (P.ylabel) { ctx.save(); ctx.translate(x - 46, y + h / 2); ctx.rotate(-Math.PI / 2); ctx.textBaseline = "middle"; ctx.fillText(P.ylabel, 0, 0); ctx.restore(); }
+}
+function magRange(vals) {
+  const a = vals.filter(Number.isFinite).sort((p, q) => p - q); if (!a.length) return [1, 0];
+  const lo = a[Math.floor(0.002 * (a.length - 1))], hi = a[Math.ceil(0.998 * (a.length - 1))], pad = Math.max(0.1 * (hi - lo), 0.005);
+  return [hi + pad, lo - pad];      // [bottom, top]: faint at the bottom
+}
+function drawTime() {
+  const cv = $("cTime"), { ctx, w, h } = setupCanvas(cv); ctx.clearRect(0, 0, w, h);
+  const blocks = ["1", "2"].filter(b => DATA[b]);
+  if (!blocks.length) { HOVER.cTime = []; return; }
+  const all = []; blocks.forEach(b => all.push(...DATA[b].shown.y.map(v => v + OFF[b])));
+  const yl = magRange(all), L = 60, R = 12, gap = 18, top = 26, bot = 38;
+  const dur = b => (T[b][T[b].length - 1] - T[b][0]) * 24;
+  const tot = blocks.reduce((s, b) => s + dur(b), 0), avail = w - L - R - gap * (blocks.length - 1);
+  let x0 = L; const panels = [];
+  for (const b of blocks) {
+    const pw = Math.max(avail * dur(b) / tot, 90), d = DATA[b];
+    const hx = d.shown.t.map(v => (v - d.t0) * 24);
+    const P = { x: x0, y: top, w: pw, h: h - top - bot, xl: [-0.2, dur(b) + 0.2], yl,
+      series: [{ x: hx, y: d.shown.y.map(v => v + OFF[b]), color: css(b === "1" ? "--series-2" : "--series-1"), r: +$("bin").value ? 2.6 : 1.8 }],
+      note: `block ${b}: ${M.blocks[b].label}` + (OFF[b] ? ` · shifted ${OFF[b] > 0 ? "+" : ""}${OFF[b].toFixed(3)} mag` : ""), xlabel: "hours since block start", ylabel: b === blocks[0] ? "F146 (AB mag)" : null,
+      ylabels: b === blocks[0] };
+    drawPanel(ctx, P); P.pts = hx.map((v, j) => ({ x: v, y: d.shown.y[j] + OFF[b], lab: `block ${b}<br>MJD ${d.shown.t[j].toFixed(5)}<br>F146 ${d.shown.y[j].toFixed(4)}` }));
+    panels.push(P); x0 += pw + gap;
+  }
+  HOVER.cTime = panels;
+}
+function foldEpoch(P) {
+  // phase 0 at minimum light (binaries) or maximum light (pulsators), from a 40-bin fold of block 2 (else block 1)
+  const d = DATA["2"] || DATA["1"], nb = 40, s = new Float64Array(nb), c = new Float64Array(nb);
+  d.raw.t.forEach((t, j) => { const k = Math.floor((((t / P) % 1) + 1) % 1 * nb); s[k] += d.raw.y[j]; c[k]++; });
+  let best = 0, bv = null; const faint = ["EB", "EW"].includes(field(rows[current], "class"));
+  for (let k = 0; k < nb; k++) if (c[k] >= 3) { const m = s[k] / c[k]; if (bv === null || (faint ? m > bv : m < bv)) { bv = m; best = k; } }
+  return (best + 0.5) / nb * P;
+}
+function drawFold() {
+  const cv = $("cFold"), { ctx, w, h } = setupCanvas(cv); ctx.clearRect(0, 0, w, h);
+  const P = parseFloat($("period").value);
+  if (!(P > 0) || !(DATA["2"] || DATA["1"])) { HOVER.cFold = []; ctx.fillStyle = css("--text-faint"); ctx.font = "12px sans-serif";
+    ctx.fillText("Enter a period to fold.", 70, 40); return; }
+  const ep = foldEpoch(P), series = [], pts = [], all = [], nb = 50, bs = new Float64Array(nb), bc = new Float64Array(nb);
+  for (const b of ["1", "2"]) { const d = DATA[b]; if (!d) continue;
+    const ph = [], yy = [];
+    const o = OFF[b];
+    d.shown.t.forEach((t, j) => { let p = ((((t - ep) / P) % 1) + 1) % 1; ph.push(p, p + 1); yy.push(d.shown.y[j] + o, d.shown.y[j] + o);
+      pts.push({ x: p, y: d.shown.y[j] + o, lab: `block ${b}<br>phase ${p.toFixed(3)}<br>F146 ${d.shown.y[j].toFixed(4)}` }); });
+    d.raw.t.forEach((t, j) => { const k = Math.floor(((((t - ep) / P) % 1) + 1) % 1 * nb); bs[k] += d.raw.y[j] + o; bc[k]++; });
+    all.push(...d.shown.y.map(v => v + o));
+    series.push({ x: ph, y: yy, color: css(b === "1" ? "--series-2" : "--series-1"), r: 1.8, alpha: 0.55 });
+  }
+  const bx = [], by = [];
+  for (let r = 0; r < 2; r++) for (let k = 0; k < nb; k++) { bx.push((k + 0.5) / nb + r); by.push(bc[k] >= 3 ? bs[k] / bc[k] : NaN); }
+  const yl = magRange(all);
+  const Pn = { x: 60, y: 26, w: w - 72, h: h - 64, xl: [0, 2], yl, series, lines: [{ x: bx, y: by, color: css("--ink"), width: 2 }],
+    note: `folded at P = ${fmtP(P)} d (phase 0 at ${["EB", "EW"].includes(field(rows[current], "class")) ? "minimum" : "maximum"} light)` + (OFF["1"] ? ` · block 1 shifted ${OFF["1"] > 0 ? "+" : ""}${OFF["1"].toFixed(3)} mag to block 2` : ""),
+    xlabel: "phase", ylabel: "F146 (AB mag)" };
+  drawPanel(ctx, Pn); Pn.pts = pts; HOVER.cFold = [Pn];
+}
+function drawLS() {
+  const cv = $("cLS"), { ctx, w, h } = setupCanvas(cv); ctx.clearRect(0, 0, w, h);
+  if (!LSres) { HOVER.cLS = []; return; }
+  const { f, a } = LSres, fmax = f[f.length - 1];
+  let amax = 0; for (let k = 0; k < a.length; k++) if (f[k] >= LSres.flow) amax = Math.max(amax, a[k]);
+  const P0 = parseFloat($("period").value);
+  const Pn = { x: 60, y: 26, w: w - 72, h: h - 64, xl: [0, fmax], yl: [0, amax * 1.08],
+    lines: [{ x: Array.from(f), y: Array.from(a), color: css("--series-1"), width: 1.2 }],
+    vlines: P0 > 0 ? [{ x: 1 / P0, color: css("--text-faint") }] : [],
+    note: `${LSres.K}-harmonic least-squares periodogram, a mean per block, ${LSres.n} points; highest peak above ${LSres.flow.toFixed(2)} c/d: ${LSres.fbest.toFixed(4)} c/d = ${fmtP(1 / LSres.fbest)} d (first-harmonic amplitude ${LSres.abest.toFixed(1)} mmag) · click a peak to fold`,
+    xlabel: "frequency (cycles / day)", ylabel: "variance explained" };
+  drawPanel(ctx, Pn);
+  Pn.pts = null; Pn.click = px => { const fq = Pn.xl[0] + (px - Pn.x) / Pn.w * (Pn.xl[1] - Pn.xl[0]);
+    // snap to the highest point within +-6 px
+    const tol = 6 / Pn.w * (Pn.xl[1] - Pn.xl[0]); let kb = -1;
+    for (let k = 0; k < f.length; k++) if (Math.abs(f[k] - fq) <= tol && (kb < 0 || a[k] > a[kb])) kb = k;
+    if (kb < 0) return;
+    let fb = f[kb], pb = -1;                       // refine on a 20x finer grid around the clicked peak
+    for (let q = -20; q <= 20; q++) { const fq = f[kb] + q * LSres.df / 20, [pp] = LSres.at(fq); if (pp > pb) { pb = pp; fb = fq; } }
+    $("period").value = (1 / fb).toPrecision(8); refold(); };
+  Pn.hover = px => { const fq = Pn.xl[0] + (px - Pn.x) / Pn.w * (Pn.xl[1] - Pn.xl[0]); if (fq <= 0) return null;
+    const k = Math.min(f.length - 1, Math.max(0, Math.round((fq - f[0]) / (f[1] - f[0]))));
+    return `${f[k].toFixed(4)} c/d (P = ${fmtP(1 / f[k])} d)<br>variance explained ${a[k].toFixed(3)}<br>first harmonic ${LSres.amp1[k].toFixed(1)} mmag`; };
+  HOVER.cLS = [Pn];
+  const n = LSres.n, t1 = LSres.top[0];
+  $("peaks").innerHTML = "highest peaks: " + LSres.top.map((e, j) => {
+    // residual sum of squares relative to the best, in units of the per-point variance of the best fit
+    const d = j === 0 ? "" : `, Δχ² ≈ ${((e.p - t1.p) * -LSres.yy0 / ((1 - t1.p) * LSres.yy0 / n)).toFixed(0)}`;
+    return `<button type="button" data-f="${e.f}">${e.f.toFixed(4)} c/d · P = ${fmtP(1 / e.f)} d</button> <span class="muted">(${(100 * e.p).toFixed(1)}%${d})</span>`;
+  }).join(" &nbsp; ") + ` <span class="muted">· a Δχ² below ~10 means the alias is not settled by these data</span>`;
+}
+function hoverSetup(id) {
+  const cv = $(id), tip = $("tip");
+  cv.addEventListener("mousemove", e => {
+    const rc = cv.getBoundingClientRect(), mx = e.clientX - rc.left, my = e.clientY - rc.top;
+    let txt = null;
+    for (const P of HOVER[id] || []) {
+      if (mx < P.x || mx > P.x + P.w || my < P.y || my > P.y + P.h) continue;
+      if (P.hover) { txt = P.hover(mx); break; }
+      let bd = 144, bp = null;
+      for (const p of P.pts || []) { const dx = P.X(p.x) - mx, dy = P.Y(p.y) - my, d = dx * dx + dy * dy; if (d < bd) { bd = d; bp = p; } }
+      if (bp) txt = bp.lab;
+    }
+    if (txt) { tip.innerHTML = txt; tip.style.display = "block"; tip.style.left = (e.clientX + 12) + "px"; tip.style.top = (e.clientY + 12) + "px"; }
+    else tip.style.display = "none";
+  });
+  cv.addEventListener("mouseleave", () => $("tip").style.display = "none");
+  cv.addEventListener("click", e => { const rc = cv.getBoundingClientRect(), mx = e.clientX - rc.left;
+    for (const P of HOVER[id] || []) if (P.click && mx >= P.x && mx <= P.x + P.w) P.click(mx); });
+}
+["cTime", "cFold", "cLS"].forEach(hoverSetup);
+function redraw(recompute) {
+  prepare(); if (!DATA) return;
+  if (recompute) { const t0 = performance.now(); LSres = periodogram(); if (LSres) LSres.ms = performance.now() - t0; }
+  blockOffsets(); drawTime(); drawFold(); drawLS();
+  const parts = [];
+  for (const b of ["2", "1"]) { const d = DATA[b];
+    parts.push(d ? `block ${b}: ${d.raw.t.length} exposures, ${d.flux === "psf" ? "PSF" : "aperture"} flux, ${(1000 * d.noise).toFixed(1)} mmag point-to-point` +
+      (d.nclip ? `, ${d.nclip} clipped` : "") : `block ${b}: no light curve`); }
+  $("msg").textContent = ($("msg").dataset.extra || "") + parts.join(" · ");
+}
+
+// ---------------------------------------------------------------- show one star
+async function show(i, extra) {
+  current = i; const r = rows[i];
+  location.hash = encodeURIComponent(field(r, "known") || field(r, "name"));
+  $("msg").dataset.extra = extra ? extra + " " : "";
+  $("msg").textContent = "loading light curve…";
+  const nm = field(r, "name"), kn = field(r, "known");
+  const col = (field(r, "F062") != null && field(r, "F158") != null) ? (field(r, "F062") - field(r, "F158")).toFixed(2) : "–";
+  const kv = (k, v) => `<span class="kv">${k} <b>${v}</b></span>`;
+  const ra = field(r, "ra"), dec = field(r, "dec");
+  $("info").innerHTML = `<span class="name">${kn || nm}</span>` + (kn ? kv("", nm) : "") +
+    kv("RA, Dec", `${ra.toFixed(5)} ${dec.toFixed(5)} (${sexa(ra, true)} ${sexa(dec, false)})`) +
+    kv("F146", field(r, "F146") ?? "–") + kv("F158", field(r, "F158") ?? "–") + kv("F062−F158", col) +
+    kv("class", `${CLASSNAME[field(r, "class")] || field(r, "class")}${field(r, "p_max") != null ? " (p = " + field(r, "p_max") + ")" : ""}`) +
+    kv("period", field(r, "P_flag") === "edge" ? "longer than ~1.6 d (one eclipse per block; not measured)" :
+      fmtP(field(r, "P_best")) + " d" + (field(r, "P_err") ? " ± " + field(r, "P_err") : "") +
+      (field(r, "P_flag") === "shared" ? " (suspect: value shared by many stars)" : field(r, "alias_ok") ? "" : " (alias not secure)")) +
+    (kn ? kv(field(r, "known_catalogue") || "known", `${field(r, "known_type") || ""}, P = ${fmtP(field(r, "known_period"))} d`) :
+      kv("status", field(r, "new") ? (field(r, "secure") ? "new, secure" : "new, candidate") : "known")) +
+    kv("detector", field(r, "det")) + kv("row", "#" + i) +
+    `<span class="kv"><a href="https://simbad.cds.unistra.fr/simbad/sim-coo?Coord=${ra}+${dec}&Radius=3&Radius.unit=arcsec" target="_blank" rel="noopener">SIMBAD</a></span>`;
+  const p0 = field(r, "known_period") || (field(r, "P_flag") === "edge" ? null : field(r, "P_best"));
+  $("period").value = p0 ? (+p0).toPrecision(8) : "";
+  renderList();
+  try { LC = await getLC(i); } catch (e) { $("msg").textContent = e.message + " (is the lc/ folder next to index.html?)"; return; }
+  if (current !== i) return;
+  redraw(true);
+}
+
+// ---------------------------------------------------------------- controls
+["flux", "clip", "bin"].forEach(id => $(id).addEventListener("input", () => redraw(id !== "bin")));
+$("fmaxp").addEventListener("input", () => redraw(true));
+$("harm").addEventListener("input", () => redraw(true));
+function refold() { blockOffsets(); drawTime(); drawFold(); drawLS(); }
+$("period").addEventListener("input", refold);
+$("align").addEventListener("input", refold);
+$("peaks").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { $("period").value = (1 / +b.dataset.f).toPrecision(8); refold(); } });
+$("pbest").addEventListener("click", () => { if (LSres && LSres.fbest > 0) { $("period").value = (1 / LSres.fbest).toPrecision(8); refold(); } });
+$("p2").addEventListener("click", () => { const p = parseFloat($("period").value); if (p > 0) { $("period").value = (2 * p).toPrecision(8); refold(); } });
+$("ph").addEventListener("click", () => { const p = parseFloat($("period").value); if (p > 0) { $("period").value = (p / 2).toPrecision(8); refold(); } });
+$("link").addEventListener("click", () => { navigator.clipboard && navigator.clipboard.writeText(location.href); $("link").textContent = "Copied"; setTimeout(() => $("link").textContent = "Copy link", 1200); });
+$("csv").addEventListener("click", () => {
+  if (!LC) return; const r = rows[current];
+  let s = `# ${field(r, "known") || field(r, "name")}  RA ${field(r, "ra")}  Dec ${field(r, "dec")}  Roman WFI F146, programme 1018\n# ${M.recipe}\nblock,mjd,F146_psf,F146_aper\n`;
+  for (const b of ["1", "2"]) T[b].forEach((t, j) => { const p = LC[`b${b}_psf`][j], a = LC[`b${b}_aper`][j];
+    if (Number.isFinite(p) || Number.isFinite(a)) s += `${b},${t.toFixed(7)},${Number.isFinite(p) ? p.toFixed(4) : ""},${Number.isFinite(a) ? a.toFixed(4) : ""}\n`; });
+  const el = document.createElement("a"); el.href = URL.createObjectURL(new Blob([s], { type: "text/csv" }));
+  el.download = (field(r, "known") || field(r, "name")) + "_roman_f146.csv"; el.click();
+});
+window.addEventListener("hashchange", () => {
+  const h = decodeURIComponent(location.hash.slice(1));
+  if (!rows.length || !h) return;
+  if (current !== null && h === (field(rows[current], "known") || field(rows[current], "name"))) return;
+  search(h);
+});
+let rz; window.addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { if (DATA) { drawTime(); drawFold(); drawLS(); } }, 120); });
+window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { if (DATA) { drawTime(); drawFold(); drawLS(); } });
+
+// ---------------------------------------------------------------- start
+loadIndex().then(() => {
+  IDX = window.LMC_INDEX; M = IDX.meta; rows = IDX.rows; COL = {}; IDX.columns.forEach((c, i) => COL[c] = i);
+  T = { "2": M.blocks["2"].mjd, "1": M.blocks["1"].mjd };
+  const classes = [...new Set(rows.map(r => field(r, "class")))].sort();
+  $("fclass").innerHTML += classes.map(c => `<option value="${c}">${CLASSNAME[c] || c}</option>`).join("");
+  $("status").textContent = `${rows.length.toLocaleString()} variables · built ${M.built}`;
+  $("foot").innerHTML = `Data: Nancy Grace Roman Space Telescope WFI, programme 1018 (LMC stare), filter F146; per-exposure L4 source catalogues from the public archive (${M.source}). ` +
+    `Light curves: ${M.recipe}. Block 1 = ${M.blocks["1"].label}, block 2 = ${M.blocks["2"].label}. Classes and periods from our classifier and joint two-block fits; ` +
+    `“known” = matched to OGLE or VSX. Magnitudes are the catalogue's F146 AB fluxes on the per-exposure ensemble zero point.`;
+  applyFilters();
+  const hsh = decodeURIComponent(location.hash.slice(1));
+  if (hsh) search(hsh);
+  else { const i = rows.findIndex(r => field(r, "known") === "OGLE-LMC-RRLYR-11333"); show(i >= 0 ? i : 0); }
+}).catch(e => { $("status").textContent = e.message; });
+</script>
+</body>
+</html>
