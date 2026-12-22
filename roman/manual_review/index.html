@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Roman · LMC star review</title>
+<link rel="stylesheet" href="review.css">
+</head>
+<body>
+<header>
+<div class="brand"><svg viewBox="0 0 36 36" width="32" height="32" fill="none" stroke="currentColor"><ellipse rx="17" ry="7" cx="18" cy="18" transform="rotate(-38 18 18)"/><circle cx="18" cy="18" r="11"/><path fill="currentColor" d="M18 9l1.6 7.4L27 18l-7.4 1.6L18 27l-1.6-7.4L9 18l7.4-1.6Z"/></svg> Roman <span>/</span> LMC</div>
+<span class="headername">Variable star review</span><span class="spacer"></span>
+<span id="storage"></span>
+<button id="backup" title="Download all saved work for later import">Backup</button>
+<button id="restore">Import</button><input type="file" accept=".json" id="upload" hidden>
+<button id="export">↓ Export CSV</button><button id="help" aria-label="Help and shortcuts">?</button>
+</header>
+<div id="warning" role="alert" hidden></div>
+<div class="layout">
+<aside>
+<div class="filters">
+<div class="flex"><strong>Review queue</strong><span class="spacer"></span><span id="stat"></span></div>
+<progress value="0" max="17" id="progress"></progress>
+<select id="group" aria-label="Sample"><option value="special">Unusual stars</option><option value="all">All variables</option><option value="new">Uncatalogued</option><option value="dsct">δ Scuti · both selections</option><option value="pl">δ Scuti · P–L only</option><option value="direct">δ Scuti · classifier</option><option value="transit">Transit shortlist</option><option value="both">Both reductions</option><option value="hub">Huber available</option><option value="l4">L4 available</option></select>
+<input id="search" type="search" placeholder="Search ID, alias or OGLE…" aria-label="Search the entire catalogue">
+<select id="cls" aria-label="Filter Roman primary class"><option value="">All primary classes</option></select>
+<select id="status" aria-label="Filter review status"><option value="">All review states</option><option value="todo">Unreviewed</option><option value="agree">Agreed</option><option value="change">Reclassified</option><option value="flag">Flagged</option><option value="done">All reviewed</option></select>
+<div class="flex"><small id="count"></small><span class="spacer"></span><button id="clear" class="link">Reset filters</button></div>
+</div>
+<div id="list" aria-label="Star list"></div>
+<div class="pages"><button id="pback">‹</button><span id="page"></span><button id="pfwd">›</button></div>
+</aside>
+<main>
+<div id="empty" hidden>No stars match these filters. <button id="all">Show all variables</button></div>
+<div id="work">
+<div class="starhead">
+<div><div class="flex"><h1 id="name"></h1><span id="alias"></span><span id="decision"></span></div><div id="position"></div></div>
+<span class="spacer"></span><span id="place"></span><button id="prev" title="Previous star (←)">←</button><button id="next" title="Next star (→)">→</button>
+</div>
+<div class="grid">
+<div class="column">
+<section class="light">
+<div class="flex"><h2>Light curve</h2><span class="spacer"></span><select id="mode" aria-label="Photometry"><option value="auto">Automatic</option><option value="compare">Compare L4 + Huber</option><option value="0">L4 PSF</option><option value="1">L4 aperture</option><option value="2">L4 raw PSF</option><option value="3">Huber</option></select>
+<select id="scale" aria-label="Vertical scale"><option value="full">Full range</option><option value="tight">1–99%</option></select>
+</div>
+<div class="flex legend" id="legend"></div>
+<div class="chart"><canvas id="time"></canvas></div>
+<div class="foot"><span id="samples"></span><button class="link" id="resetZoom">Reset zoom</button></div>
+</section>
+<section>
+<div class="flex wrap"><h2>Phase fold</h2><span class="spacer"></span><select id="basis" aria-label="Period source"></select></div>
+<div class="flex period"><label for="period">Period (d)</label><input id="period" type="number" min=".00001" step="any" inputmode="decimal" placeholder="Enter days"><button id="half">½</button><button id="twice">2×</button><span class="spacer"></span><span id="hours"></span></div>
+<div class="flex foldopts"><label><input type="checkbox" id="align"> Align bright levels</label><label id="masklabel"><input type="checkbox" id="mask"> Outside eclipse only</label></div>
+<div class="chart"><canvas id="fold"></canvas></div>
+<div class="foot"><span id="foldInfo"></span><button class="link" id="download">↓ Light curve</button></div>
+</section>
+<div id="evidence"></div>
+</div>
+<div class="column">
+<section class="hr">
+<div class="flex"><h2>Field position</h2><span class="spacer"></span><div class="switch"><button id="hr">H–R</button><button id="cmd">CMD</button></div></div>
+<div class="chart"><canvas id="diagram"></canvas></div>
+<div id="coords"></div><div id="quality"></div>
+</section>
+<section class="review">
+<div class="flex"><h2>Classification</h2><span class="spacer"></span><button id="undo" disabled class="link">↶ Undo</button></div>
+<div id="proposed"></div>
+<div class="flex"><select id="label" aria-label="Change primary class"><option value="">Change primary class…</option></select></div>
+<textarea id="note" rows="2" maxlength="2000" placeholder="Notes on this star…" aria-label="Reviewer notes"></textarea>
+<label class="flex remember"><input id="adopt" type="checkbox"> Include displayed period in review</label>
+<div class="actions"><button disabled id="agree" class="primary">✓ Agree <kbd>A</kbd></button><button disabled id="change">Save class <kbd>C</kbd></button></div>
+<div class="actions"><button disabled id="flag">⚑ Flag <kbd>F</kbd></button><button id="skip">Skip <kbd>S</kbd> →</button></div>
+<div class="foot" id="saveInfo" role="status"></div>
+</section>
+</div>
+</div>
+</div>
+</main>
+</div>
+<div id="tip" hidden></div>
+<dialog id="guide"><div class="flex"><h2>Reviewing Roman stars</h2><span class="spacer"></span><button id="close">Close</button></div>
+<p>Start with the 17 unusual objects, or select All variables. Search runs across all samples, including Huber aliases. Clear it to go back. The proposed class is one of eight Roman groups. The original morphology and close OGLE types appear separately under the plots. Earlier reviews keep their original wording. Research notes are leads only.</p>
+<p><b>A</b> agrees with the proposed Roman class. <b>C</b> saves the selected replacement. Use Notes for finer subtypes. <b>F</b> sets a star aside for follow-up. These actions save the note and advance. <b>S</b> skips without saving. Use ← and → to navigate, and Undo to reverse the last save. Drafts are temporary until you save a decision.</p>
+<p>Drag horizontally on either light curve to zoom. Double-click to reset. Each series is centred on its visit median. Align bright levels uses the 20th magnitude percentile of each visit for the phase plot only. For the seven pulsator candidates you can omit the previously identified eclipse windows from that plot. Missing points stay missing. The L4 and Huber series share exposures. Trials can have cycle-count aliases. Changing the fold does not change the catalogue. Check the period box to record it in your review.</p>
+<p>The H–R diagram uses dereddened PSF colour and F158 brightness, a dwarf calibration and the LMC distance. Unresolved binaries, dust and foreground stars affect these estimates. CMD uses dereddened Roman PSF colour and F158. The red ring marks the target. The page falls back to CMD if an H–R estimate is missing.</p>
+<p>Reviews are saved in this browser on this computer. Use Backup before moving this folder, clearing browser data or changing browsers. Import merges a JSON backup. Export CSV includes your decisions and the original labels. All science inputs remain unchanged.</p>
+</dialog>
+<script src="catalog.js"></script><script src="clock.js"></script><script src="diagrams.js"></script><script src="review.js"></script>
+</body></html>
